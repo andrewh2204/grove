@@ -54,7 +54,7 @@ function Me() {
         <Stat label="Grove level" value={tree.level ?? "—"} sub={`Unlocked up to ${tree.rating ?? "—"}`} />
         <Stat label="Rings" value={tree.rings} sub="One for every 100 rating" />
         <Stat label="Leaves grown" value={leaves?.leaves ?? 0} sub={`${leaves?.buds ?? 0} buds to learn`} />
-        <Stat label="Weeds pulled" value={pulled} sub={`${games.toLocaleString()} games read`} />
+        <Stat label="Diseases treated" value={pulled} sub={`${games.toLocaleString()} games read`} />
       </div>}
       {growth && <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
         Since you planted{planted ? ` on ${planted}` : ""}: {growth.leavesGrown > 0 ? `${growth.leavesGrown} new leaves` : "no new leaves yet"}{growth.ratingGained ? `, ${growth.ratingGained > 0 ? "+" : ""}${growth.ratingGained} rating` : ""}.

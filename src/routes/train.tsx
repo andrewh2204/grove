@@ -62,7 +62,7 @@ function Train() {
   }
   if (weedTag) {
     const weed = tree.weeds.find((w) => w.tag === weedTag) as (typeof tree.weeds[number] & { examples?: { id: string; ply: number }[] }) | undefined;
-    if (!weed) return <Missing what="That weed is already gone." onBack={back} />;
+    if (!weed) return <Missing what="That disease is already treated." onBack={back} />;
     const positions = weedPositions(weed.examples ?? [], data.games, player.chesscom_username ?? "", data.pulled);
     return <section className="pt-5"><WeedDrill key={weedTag} weed={weed} positions={positions} playerId={player.player_id} onExit={back} /></section>;
   }
@@ -93,7 +93,7 @@ function Train() {
       <Button className="mt-4 min-h-11 w-full" onClick={() => open(first.id)}>Start</Button>
     </div>}
     {lists.refresh.length > 0 && <Group title="Keep fresh" sub="Dry leaves and lines you already know">{lists.refresh.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
-    {weeds.length > 0 && <Group title="Pull weeds" sub="Mistakes that keep coming back in your games">
+    {weeds.length > 0 && <Group title="Treat diseases" sub="Mistakes that keep coming back in your games">
       {weeds.map((w) => <button key={w.tag} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0" onClick={() => void navigate({ to: "/train", search: { weed: w.tag } })}>
         <span><span className="block text-sm">{w.name}</span><span className="block text-xs text-rust">{w.count} times in your games</span></span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -109,7 +109,7 @@ function Train() {
 
 /** Everything practised, newest first, grouped by day. Tap one to do it again. */
 function HistoryList({ items, onOpen }: { items: ReturnType<typeof trainingHistory>; onOpen: (search: ReturnType<typeof trainingHistory>[number]["search"]) => void }) {
-  if (!items.length) return <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Your drills and pulled weeds show up here so you can go over them again.</p>;
+  if (!items.length) return <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Your drills and treated diseases show up here so you can go over them again.</p>;
   const days: { day: string; list: typeof items }[] = [];
   for (const it of items) {
     const day = new Date(it.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -120,7 +120,7 @@ function HistoryList({ items, onOpen }: { items: ReturnType<typeof trainingHisto
     <h2 className="text-xs text-muted-foreground">{d.day}</h2>
     {d.list.map((it, i) => <button key={i} disabled={!Object.keys(it.search).length} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0"
       onClick={() => onOpen(it.search)}>
-      <span className="min-w-0"><span className="block break-words text-sm">{it.kind === "weed" ? `Weed: ${it.title}` : it.title}</span>
+      <span className="min-w-0"><span className="block break-words text-sm">{it.kind === "weed" ? `Disease: ${it.title}` : it.title}</span>
         <span className={`block text-xs ${it.good ? "text-primary" : "text-muted-foreground"}`}>{it.detail} · {new Date(it.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></span>
       <span className="shrink-0 text-xs text-muted-foreground">Again</span>
     </button>)}
