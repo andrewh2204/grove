@@ -22,14 +22,26 @@ export interface TreeSummary {
 export interface FruitDetail { gameId: string; ply: number; opponent: string; date: string; san: string; moveNumber: number; color: "w" | "b" }
 export interface TodayStep { type: string; title: string; subtitle: string }
 
+// Parsing a PGN is the slow part of building the tree, and a game's PGN never changes,
+// so each game is parsed once per session. Without this, rebuilding the tree after every
+// analysed game re-parsed hundreds of games and the tree never finished appearing.
+const parsed = new Map<string, ReturnType<typeof parseGame>>();
+function parseOnce(record: GameRecord, username: string) {
+  const key = `${username}|${record.id}`;
+  let g = parsed.get(key);
+  if (!g) { g = parseGame(record.pgn, username); parsed.set(key, g); }
+  return g;
+}
+
 // Only the supplied library derives chess facts. The tree is never persisted.
 export async function deriveTree(records: GameRecord[], leaves: LeafRecord[], username: string) {
   const games = [];
   for (let i = 0; i < records.length; i++) {
     const record = records[i];
     if (!record) continue;
-    games.push({ ...parseGame(record.pgn, username), analysis: record.analysis });
-    if (i % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 0));
+    const fresh = !parsed.has(`${username}|${record.id}`);
+    games.push({ ...parseOnce(record, username), analysis: record.analysis });
+    if (fresh && i % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 0));
   }
   const progress = Object.fromEntries(leaves.map((leaf) => [leaf.line_id, leaf.progress]));
   const tree: TreeSummary = buildTree({ games, progress });
