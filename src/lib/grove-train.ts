@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import { parseGame, learningPace, TAGS } from "@/lib/grove";
 import type { GameRecord, LeafRecord, WeedPulledRecord } from "./grove-storage";
 import type { TreeSummary } from "./grove-tree-summary";
@@ -58,6 +59,9 @@ export interface WeedPosition {
   color: "w" | "b";
   played: string;
   best: string | null;
+  /** Position after the move that was played, and the engine's best reply line from there. */
+  after: string;
+  refute: string[];
   opponent: string;
   date: string;
   moveNumber: number;
@@ -86,7 +90,7 @@ export function weedPositions(
     if (!m || !a) continue;
     out.push({
       gameId: ex.id, ply: ex.ply, fen: m.before, color: ex.ply % 2 === 0 ? "w" : "b",
-      played: m.san, best: a.best ?? null,
+      played: m.san, best: a.best ?? null, after: m.after, refute: (rec.analysis as any)?.moves?.[ex.ply + 1]?.pv ?? [],
       opponent: g.color === "w" ? g.black : g.white, date: g.date ?? "",
       moveNumber: Math.floor(ex.ply / 2) + 1,
     });
@@ -137,4 +141,30 @@ export function trainingHistory(
       search: tag ? { weed: tag, game: w.game_id, ply: w.ply } : {} });
   }
   return items.sort((a, b) => b.at - a.at).slice(0, limit);
+}
+
+const PIECE: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/**
+ * Explains in plain words how the opponent punishes a move: plays the engine's best line from the
+ * position after it (up to 4 moves) and reports the first piece of the player's that gets taken.
+ * Returns null when nothing is won quickly (then the problem is quieter than a hung piece).
+ */
+export function describeRefutation(fenAfter: string, pv: string[] | undefined): { text: string; square: string } | null {
+  if (!pv?.length) return null;
+  let g: Chess; try { g = new Chess(fenAfter); } catch { return null; }
+  const them = g.turn(); const sans: string[] = [];
+  for (let i = 0; i < Math.min(pv.length, 4); i++) {
+    const u = pv[i]!; let m;
+    try { m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); } catch { return null; }
+    sans.push((m.color === "b" ? "…" : "") + m.san);
+    if (m.color === them && m.captured && VALUE[m.captured]! >= 1) {
+      const side = them === "w" ? "White" : "Black";
+      const lead = sans.length > 1 ? `${sans[0]}, and after ${sans.slice(1, -1).join(" ")} plays ${sans[sans.length - 1]}` : sans[0];
+      return { text: `${side} answers ${lead}, taking your ${PIECE[m.captured]} on ${m.to}.`, square: m.to };
+    }
+    if (g.isCheckmate()) return { text: `${them === "w" ? "White" : "Black"} answers ${sans.join(" ")}: checkmate.`, square: m.to };
+  }
+  return null;
 }
