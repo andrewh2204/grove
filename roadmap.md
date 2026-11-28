@@ -4,6 +4,6 @@
 - [x] Add approved chess.js 1.4.0 and verify the supplied helpers.
 - [x] Build the dark Grove layout and four empty tab pages.
 - [x] Check tab navigation and 44px tap targets at phone size.
-- [ ] Step 3: create owner-only Grove data and insert-only anonymous events; waiting on a supported password-free sign-in choice.
-- [ ] Step 3: username confirmation, sequential 12-month PGN import with 429 backoff, browser parsing, duplicate-safe saving, and imported count; waiting on the sign-in choice.
-- [ ] Step 3: verify sign-up, import events, private access, and phone onboarding; waiting on the sign-in choice.
+- [x] Step 3: device-only player, game, leaf, and weed storage; Cloud insert-only events with no player identity.
+- [x] Step 3: username confirmation, sequential 12-month PGN import with 429 backoff, browser parsing, duplicate-safe saving, and imported count.
+- [x] Step 3: verify onboarding, real import, duplicate handling, reload persistence, anonymous event access, and phone layout.

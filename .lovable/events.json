@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.import_done": {
+      "event_schema_version": 1,
+      "description": "A completed PGN import is saved on the player's device.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "games_imported": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "games_imported"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sign_up": {
+      "event_schema_version": 1,
+      "description": "A player confirms a username and creates their local Grove record. No account, username, or player ID is tracked.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    }
+  }
+}

@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/grove/app-shell";
 import { Button } from "@/components/ui/button";
+import { GroveDeviceProvider } from "@/components/grove/device-provider";
 
 function NotFoundComponent() {
   return (
@@ -130,7 +131,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell><Outlet /></AppShell>
+      <GroveDeviceProvider><AppShell><Outlet /></AppShell></GroveDeviceProvider>
     </QueryClientProvider>
   );
 }

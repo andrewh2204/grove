@@ -135,6 +135,15 @@
 /* Leave room for the fixed navigation and phone home indicator. */
 .grove-content { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 .grove-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.grove-sprout {
+  transform-origin: 60px 100px;
+  animation: grove-sprout 2.8s ease-in-out infinite;
+}
+@keyframes grove-sprout {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.55; }
+  45%, 75% { transform: scaleY(1); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .grove-sprout { animation: none; transform: none; }
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
