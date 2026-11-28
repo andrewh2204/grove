@@ -23,29 +23,41 @@ export const Route = createFileRoute("/train")({
   component: Train,
 });
 
-/** Saved line progress, games and pulled weeds for this player, kept fresh after every save. */
+/** Saved line progress, games and treated diseases for this player, kept fresh after every save.
+ * Each read is separate, so one failing store never leaves the page stuck loading. */
 function useTrainData(playerId: string | undefined) {
-  const [data, setData] = useState<{ leaves: LeafRecord[]; games: GameRecord[]; pulled: WeedPulledRecord[] } | null>(null);
+  const [data, setData] = useState<{ leaves: LeafRecord[]; games: GameRecord[]; pulled: WeedPulledRecord[]; error: string | null } | null>(null);
   const load = useCallback(async () => {
     if (!playerId) return;
-    const [leaves, games, pulled] = await Promise.all([loadLeaves(playerId), loadGames(playerId), loadWeedsPulled(playerId)]);
-    setData({ leaves, games, pulled });
+    const safe = async <T,>(read: () => Promise<T[]>, what: string): Promise<[T[], string | null]> => {
+      try { return [await read(), null]; } catch (e) { console.error(`Grove: couldn't read ${what}`, e); return [[], `Couldn't read your ${what} on this device.`]; }
+    };
+    const [[leaves, e1], [games, e2], [pulled, e3]] = await Promise.all([
+      safe(() => loadLeaves(playerId), "line progress"), safe(() => loadGames(playerId), "games"), safe(() => loadWeedsPulled(playerId), "treated diseases"),
+    ]);
+    setData({ leaves, games, pulled, error: e1 ?? e2 ?? e3 });
   }, [playerId]);
   useEffect(() => { void load(); return subscribeDeviceChanges(() => { void load(); }); }, [load]);
-  return data;
+  return { data, reload: load };
 }
 
 function Train() {
   const { line: lineId, weed: weedTag, game: gameId, ply: gamePly, view } = Route.useSearch();
   const navigate = useNavigate();
   const { player, tree } = useGroveDevice();
-  const data = useTrainData(player?.player_id);
+  const { data, reload } = useTrainData(player?.player_id);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (data) return; const t = window.setTimeout(() => setSlow(true), 6000); return () => window.clearTimeout(t); }, [data]);
   const [allBranches, setAllBranches] = useState(false);
   const progress = useMemo(() => Object.fromEntries((data?.leaves ?? []).map((l) => [l.line_id, l.progress])), [data]);
   const pace = useMemo(() => paceFrom(data?.leaves ?? []), [data]);
   const back = () => void navigate({ to: "/train", search: {} });
 
-  if (!tree || !player || !data) return <EmptyPage title="Train" subtitle="A little practice. Stronger roots." empty={tree ? "Getting your lines ready..." : "Your lines appear once your games are read."} icon={Leaf} />;
+  if (!tree || !player) return <EmptyPage title="Train" subtitle="A little practice. Stronger roots." empty="Your lines appear once your games are read." icon={Leaf} />;
+  if (!data) return <section className="space-y-4">
+    <EmptyPage title="Train" subtitle="A little practice. Stronger roots." empty="Getting your lines ready..." icon={Leaf} />
+    {slow && <div className="space-y-3 text-center"><p className="text-sm text-muted-foreground">This is taking longer than it should. Closing other Grove tabs can help.</p><Button variant="secondary" className="min-h-11" onClick={() => void reload()}>Try again</Button></div>}
+  </section>;
 
   // ---- An opening drill ----
   if (lineId) {
@@ -84,6 +96,7 @@ function Train() {
         })}
       </div>
     </div>
+    {data.error && <p role="alert" className="mt-3 text-xs text-rust">{data.error}</p>}
     {view === "history" ? <HistoryList items={trainingHistory(data.leaves, data.pulled, data.games, tree.lines as never)} onOpen={(search) => void navigate({ to: "/train", search })} /> : <>
     <p className="mt-4 text-xs text-muted-foreground">Pace: {pace === "fast" ? "quick (2 clean runs grow a leaf)" : pace === "gentle" ? "gentle (shorter pieces, earlier hints)" : "steady (3 clean runs grow a leaf)"}</p>
     {first && <div className="mt-5 rounded-lg bg-card p-5">
