@@ -31,7 +31,7 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
   if (!pos) return <div className="space-y-4">
     <h2 className="text-xl font-medium">{weed.name}</h2>
     <div className="rounded-lg bg-card p-4" aria-live="polite">
-      <p className="text-lg font-medium">{positions.length ? `Weeding done: ${pulled} of ${positions.length} pulled.` : "No positions left to weed here."}</p>
+      <p className="text-lg font-medium">{positions.length ? `All done: ${pulled} of ${positions.length} treated.` : "No positions left to treat here."}</p>
       <p className="mt-1 text-sm text-muted-foreground">{weed.tip}</p>
     </div>
     <Button className="min-h-11 w-full" onClick={onExit}>Back to Train</Button>
@@ -83,11 +83,11 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
 
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">Pull a weed · position {i + 1} of {positions.length}</p>
+      <p className="text-xs text-muted-foreground">Treat a disease · position {i + 1} of {positions.length}</p>
       <h2 className="mt-1 break-words text-xl font-medium">{weed.name}</h2>
       <p className="mt-1 text-xs text-muted-foreground">vs {pos.opponent}{pos.date ? ` · ${pos.date}` : ""} · move {pos.moveNumber}. You played {pos.played} here.</p>
     </div>
-    <Board fen={shownFen ?? pos.fen} orientation={pos.color} movable={state === "think" ? pos.color : null} onMove={(f, t, p) => void onMove(f, t, p)} marks={marks} label="Weed position" />
+    <Board fen={shownFen ?? pos.fen} orientation={pos.color} movable={state === "think" ? pos.color : null} onMove={(f, t, p) => void onMove(f, t, p)} marks={marks} label="Disease position" />
     <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
       <p className={`text-sm leading-relaxed ${state === "solved" ? "text-primary" : state === "shown" ? "text-gold" : ""}`}>{text || `Find a better move than ${pos.played}.`}</p>
     </div>

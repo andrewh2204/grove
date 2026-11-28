@@ -10,7 +10,7 @@ const MARK: Record<Spot["kind"], { ring: string; label: string }> = {
   leaf: { ring: "#9AFBE6", label: "Leaf" },
   dry: { ring: "#C9A86A", label: "Dry leaf" },
   known: { ring: "#9AFBE6", label: "Known line" },
-  weed: { ring: "#B98A68", label: "Blight" },
+  weed: { ring: "#B98A68", label: "Disease" },
   root: { ring: "#7FD9C2", label: "Root" },
   fruit: { ring: "#F4E3B0", label: "Star" },
 };
@@ -20,7 +20,7 @@ const hash = (k: string) => { let h = 2166136261; for (let i = 0; i < k.length; 
 const LEAF = (L: number) => `M0 ${L * 0.5} C${-L * 0.42} ${L * 0.15} ${-L * 0.34} ${-L * 0.3} 0 ${-L * 0.55} C${L * 0.34} ${-L * 0.3} ${L * 0.42} ${L * 0.15} 0 ${L * 0.5}Z`;
 
 /** How a spot is drawn: at the scale of the picture, in its own light, so it sits in the art. */
-function SpotArt({ s, at, u, selected }: { s: Spot; at: [number, number]; u: number; selected: boolean }) {
+function SpotArt({ s, at, u, tierW, selected }: { s: Spot; at: [number, number]; u: number; tierW: number; selected: boolean }) {
   const [x, y] = at;
   const halo = selected ? <circle cx={x} cy={y} r={u * 1.35} fill="none" stroke="#E6EEEA" strokeOpacity={0.45} strokeWidth={u * 0.07} className="grove-breathe" /> : null;
   if (s.kind === "fruit") return <g>
@@ -36,7 +36,9 @@ function SpotArt({ s, at, u, selected }: { s: Spot; at: [number, number]; u: num
     {selected && <ellipse cx={x} cy={y} rx={u * 1.15} ry={u * 0.78} fill="none" stroke="#B98A68" strokeOpacity={0.55} strokeWidth={u * 0.06} className="grove-breathe" />}
   </g>;
   // Leaves: an outline in the tree's own light. Grown ones fill in, dry ones turn amber.
-  const L = u * 1.7, rot = (hash(s.key) - 0.5) * 110;
+  // Sit on a painted leaf: same angle, a little larger than the leaf so the outline traces it.
+  const L = s.shape ? Math.min(u * 2.6, Math.max(u * 1.1, s.shape[1] * tierW * 1.5)) : u * 1.7;
+  const rot = s.shape ? s.shape[0] : (hash(s.key) - 0.5) * 110;
   const stroke = s.kind === "dry" ? "#C9A86A" : "#BFFFEF";
   const fill = s.kind === "leaf" ? "#7FF2D2" : s.kind === "dry" ? "#C9A86A" : "none";
   return <g transform={`translate(${x} ${y}) rotate(${rot})`}>
@@ -192,7 +194,7 @@ export function TreeExplorer({ tier, spots, header, progress, top, onClose }: { 
             <filter id="spot-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={u * 0.35} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
             <radialGradient id="blight"><stop offset="0" stopColor="#07090A" stopOpacity={0.95} /><stop offset="0.55" stopColor="#2A1D14" stopOpacity={0.7} /><stop offset="1" stopColor="#2A1D14" stopOpacity={0} /></radialGradient>
           </defs>
-          {spots.map((s, i) => s.at && <SpotArt key={s.key} s={s} at={[s.at[0] * tier.w, s.at[1] * tier.h]} u={u} selected={i === sel} />)}
+          {spots.map((s, i) => s.at && <SpotArt key={s.key} s={s} at={[s.at[0] * tier.w, s.at[1] * tier.h]} u={u} tierW={tier.w} selected={i === sel} />)}
         </svg>
         {/* invisible tap targets, a steady 40px on screen at any zoom */}
         {spots.map((s, i) => s.at && <button key={s.key} aria-label={`${MARK[s.kind].label}: ${s.title}`} className="absolute rounded-full"
