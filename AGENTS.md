@@ -28,3 +28,22 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+# GROVE — project rules
+
+Grove: free, mobile-first, open-source (GPLv3) chess trainer. Players enter a Chess.com username; games are imported and analyzed on-device with Stockfish; progress grows a personal tree (roots=fundamentals, trunk rings=rating per 100, left bough=White, right=Black, branches=openings, buds=unlearned lines, leaves=mastered, dry leaves=due review, weeds=recurring mistakes, golden fruit=brilliant moves). Everything earned, nothing re-locks.
+
+- NEVER edit src/lib/grove or public/engine — pre-written, tested chess logic; import and call it, report issues instead. Why: owned and tested outside Lovable.
+- Never write custom chess rules/engine/evaluation; use chess.js + grove functions.
+- Stockfish runs in-browser as a Web Worker (lite single-threaded) from public/engine; never server-side analysis.
+- Backend: Lovable Cloud with RLS so players only access their own rows. Anonymous sign-in first; optional email magic link later; never passwords.
+- Tables (details later): players, games, branches, leaves, weeds, events. events holds anonymous counts only, never usernames.
+- Server function import-games: Chess.com Published-Data API only (archives, then each month), sequential requests, header `User-Agent: Grove chess trainer (contact: anderh2204@gmail.com)`, back off and retry on 429. Public read-only data; no scraping, no Chess.com passwords.
+- No Chess.com name/logo/UI/colors/pieces/sounds/move symbols; use own leaf/weed/fruit imagery.
+- PWA named "Grove", installable, opening drills work offline.
+- Include LICENSE (GPLv3) and a credits page for Stockfish and chess.js.
+- Design (dark only): bg #0F1719, cards #1A2528, text #E6EEEA, quiet #93A39E, green #4FE08A, moss #2E8B57, gold #F2C14E, rust #E07A4F, dry leaf #C9A86A; board light #C8D5CD dark #4D6B5F, original pieces; font Lexend. Color only where alive or needing attention.
+- Nav: 4 bottom tabs — Grow (tree + Today card), Train (drills, weeds, lessons later), Games (list, review, "Grow from here" vs level-matched bot), Me (rings, growth, settings, tip, feedback).
+- UX: one clear next step and only one bright green button per screen; plain-word subtitles for themed terms; 44px tap targets; test at 375px; no sign-up walls/pop-ups/paywalls/ads; one win animation, respect reduce-motion; color never alone; no guilt; always a way back; friendly loading states.
+- Process: build in 8 small steps, only what each message asks. Ask before schema changes, new packages, or paid services. Small commented components. After each step, tell user what to test on their phone.
+- Later, not now: Lichess sign-in, tip link, custom domain.
