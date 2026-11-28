@@ -104,3 +104,37 @@ export function weedInfo(tag: string): { name: string; tip: string } {
 export function paceFrom(leaves: LeafRecord[], now = Date.now()) {
   return learningPace(Object.fromEntries(leaves.map((l) => [l.line_id, l.progress])), now);
 }
+
+/** One thing the player did, for the History list. */
+export interface HistoryItem {
+  at: number;
+  kind: "run" | "weed";
+  title: string;
+  detail: string;
+  good: boolean;
+  /** Search params for /train that open it again. */
+  search: { line?: string; weed?: string; game?: string; ply?: number };
+}
+
+// Every drill run (from leaf progress history) and every weed pulled, newest first.
+export function trainingHistory(
+  leaves: LeafRecord[], pulled: WeedPulledRecord[], games: GameRecord[],
+  lineNames: Record<string, { name?: string }>, limit = 100,
+): HistoryItem[] {
+  const items: HistoryItem[] = [];
+  for (const leaf of leaves) {
+    const p = leaf.progress as any;
+    const name = lineNames[leaf.line_id]?.name ?? (leaf.custom_line as any)?.name ?? "An opening line";
+    for (const r of p?.history ?? []) {
+      items.push({ at: r.t, kind: "run", title: name, detail: r.errors === 0 ? "Clean run" : `${r.errors} move${r.errors > 1 ? "s" : ""} needed another try`, good: r.errors === 0, search: { line: leaf.line_id } });
+    }
+  }
+  const byId = new Map(games.map((g) => [g.id, g]));
+  for (const w of pulled) {
+    const tag = ((byId.get(w.game_id)?.analysis as any)?.moves?.[w.ply]?.tags ?? [])[0] as string | undefined;
+    const name = tag ? weedInfo(tag).name : "A weed";
+    items.push({ at: Date.parse(w.at) || 0, kind: "weed", title: name, detail: w.solved ? "Pulled: you found a better move" : "Shown the better move", good: w.solved,
+      search: tag ? { weed: tag, game: w.game_id, ply: w.ply } : {} });
+  }
+  return items.sort((a, b) => b.at - a.at).slice(0, limit);
+}
