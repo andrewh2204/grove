@@ -37,6 +37,7 @@ function Train() {
   const navigate = useNavigate();
   const { player, tree } = useGroveDevice();
   const data = useTrainData(player?.player_id);
+  const [allBranches, setAllBranches] = useState(false);
   const progress = useMemo(() => Object.fromEntries((data?.leaves ?? []).map((l) => [l.line_id, l.progress])), [data]);
   const pace = useMemo(() => paceFrom(data?.leaves ?? []), [data]);
   const back = () => void navigate({ to: "/train", search: {} });
@@ -76,13 +77,14 @@ function Train() {
       <Button className="mt-4 min-h-11 w-full" onClick={() => open(first.id)}>Start</Button>
     </div>}
     {lists.refresh.length > 0 && <Group title="Keep fresh" sub="Dry leaves and lines you already know">{lists.refresh.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
-    {lists.grow.map((g) => <Group key={g.branch} title={g.branch} sub="Buds ready to learn">{g.lines.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>)}
     {weeds.length > 0 && <Group title="Pull weeds" sub="Mistakes that keep coming back in your games">
       {weeds.map((w) => <button key={w.tag} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0" onClick={() => void navigate({ to: "/train", search: { weed: w.tag } })}>
         <span><span className="block text-sm">{w.name}</span><span className="block text-xs text-rust">{w.count} times in your games</span></span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>)}
     </Group>}
+    {(allBranches ? lists.grow : lists.grow.slice(0, 3)).map((g) => <Group key={g.branch} title={g.branch} sub="Buds ready to learn">{g.lines.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>)}
+    {lists.grow.length > 3 && <Button variant="ghost" className="mt-3 min-h-11 w-full text-muted-foreground" onClick={() => setAllBranches((v) => !v)}>{allBranches ? "Show fewer branches" : `Show ${lists.grow.length - 3} more branches`}</Button>}
     {lists.grown.length > 0 && <Group title="Grown leaves" sub="Mastered lines, resting until their next review">{lists.grown.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
     {lists.waiting > 0 && <p className="mt-6 text-xs text-muted-foreground">{lists.waiting} more {lists.waiting === 1 ? "line opens" : "lines open"} as you grow the ones before them.</p>}
   </section>;
