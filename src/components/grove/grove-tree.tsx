@@ -16,6 +16,9 @@ const STATUS = { leaf: "Leaf · mastered", dry: "Dry leaf · review due", bud: "
 const HIT = 22; // radius of the invisible 44px tap area
 let grewThisSession = false; // the grow animation plays only the first time
 
+// A leaf shape pointing along +x from its stem, length len and half-width wid.
+const leafPath = (len: number, wid: number) => `M0 0 Q${len * 0.45} ${-wid} ${len} 0 Q${len * 0.45} ${wid} 0 0Z`;
+
 /** Draws the tree from the library's treeLayout geometry and opens a sheet on tap. */
 export function GroveTree({ tree, username, fruitDetails, pick, onPick }: {
   tree: TreeSummary; username: string; fruitDetails: Record<string, FruitDetail>;
@@ -34,44 +37,63 @@ export function GroveTree({ tree, username, fruitDetails, pick, onPick }: {
   }, []);
   const height = Math.round(width * 4 / 3);
   const L = width ? treeLayout(tree, { width, height, seed: username }) : null;
-  const lineById = new Map(Object.values(tree.branches).flat().flatMap((b) => b.lines.map((l) => [l.id, l] as const)));
+  const s: number = L?.scale ?? 1;
 
   return (
     <div ref={box} className="relative w-full overflow-hidden rounded-lg bg-card" style={{ aspectRatio: "3 / 4" }}>
       {L && <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={`Your tree: ${tree.rings} rings`} className="block">
+        <defs>
+          <radialGradient id="grove-glow"><stop offset="0" stopColor="var(--primary)" stopOpacity={1} /><stop offset="1" stopColor="var(--primary)" stopOpacity={0} /></radialGradient>
+          <linearGradient id="grove-soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--background)" stopOpacity={0.6} /><stop offset="1" stopColor="var(--card)" stopOpacity={0} /></linearGradient>
+        </defs>
         <g className={grow ? "grove-grow" : undefined} style={{ transformOrigin: `${width / 2}px ${L.ground}px` }}>
+          {/* soft foliage glow, thicker as lines are mastered */}
+          {L.canopy.map((c: any, i: number) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill="url(#grove-glow)" opacity={c.o} />)}
           {/* ground and roots */}
-          <line x1={0} x2={width} y1={L.ground} y2={L.ground} stroke="var(--border)" />
-          {L.roots.map((r: any) => <path key={r.key} d={r.d} fill="none" strokeWidth={4} strokeLinecap="round" stroke={r.health === "healthy" ? "var(--primary)" : r.health === "needs care" ? "var(--rust)" : "var(--muted-foreground)"} opacity={r.health === "unknown" ? 0.4 : 0.85} />)}
-          {/* boughs and trunk */}
-          {L.boughs.map((b: any) => <path key={b.color} d={b.d} fill="none" stroke="var(--moss)" strokeWidth={10} strokeLinecap="round" />)}
-          <rect x={L.trunk.x} y={L.trunk.y} width={L.trunk.w} height={L.trunk.h} rx={L.trunk.w / 3} fill="var(--moss)" />
-          {L.trunk.rings.map((y: number, i: number) => <line key={i} x1={L.trunk.x + 3} x2={L.trunk.x + L.trunk.w - 3} y1={y} y2={y} stroke="var(--background)" strokeOpacity={0.25} />)}
-          {/* branches */}
-          {L.branches.map((b: any) => <g key={b.id}>
-            <path d={b.d} fill="none" stroke={b.locked ? "var(--muted-foreground)" : "var(--moss)"} strokeWidth={b.locked ? 2 : 5} strokeLinecap="round" strokeDasharray={b.locked ? "4 5" : undefined} opacity={b.locked ? 0.5 : 1} />
-            {b.locked && <text x={Math.min(width - 4, Math.max(4, b.labelX))} y={Math.max(12, b.labelY)} fontSize={10} fill="var(--muted-foreground)" textAnchor={b.labelX < width / 2 ? "start" : "end"} paintOrder="stroke" stroke="var(--card)" strokeWidth={3}>Opens at {b.opensAt}</text>}
-          </g>)}
+          <rect x={0} y={L.ground} width={width} height={height - L.ground} fill="url(#grove-soil)" />
+          <path d={`M0 ${L.ground} Q${width / 2} ${L.ground - 6 * s} ${width} ${L.ground}`} fill="none" stroke="var(--moss)" strokeOpacity={0.35} strokeWidth={1.5 * s} />
+          {L.roots.map((r: any) => <path key={r.key} d={r.fill} fill={r.health === "healthy" ? "var(--moss)" : r.health === "needs care" ? "var(--rust)" : "var(--muted-foreground)"} opacity={r.health === "unknown" ? 0.35 : 0.85} />)}
+          {/* wood: boughs, extra limbs, trunk with faint ring marks */}
+          {L.boughs.map((b: any) => <path key={b.color} d={b.fill} fill="var(--moss)" />)}
+          {L.limbs.map((b: any, i: number) => <path key={i} d={b.fill} fill="var(--moss)" />)}
+          <path d={L.trunk.d} fill="var(--moss)" />
+          {L.trunk.marks.map((d: string, i: number) => <path key={i} d={d} fill="none" stroke="var(--background)" strokeOpacity={0.28} strokeWidth={1.2 * s} strokeLinecap="round" />)}
+          {/* opening branches; locked ones are short dashed sprouts */}
+          {L.branches.map((b: any) => b.locked
+            ? <path key={b.id} d={b.d} fill="none" stroke="var(--muted-foreground)" strokeOpacity={0.45} strokeWidth={1.6 * s} strokeDasharray={`${3 * s} ${4 * s}`} strokeLinecap="round" />
+            : <path key={b.id} d={b.fill} fill="var(--moss)" />)}
           {/* leaves */}
           {L.leaves.map((l: any) => {
             if (l.status === "closed") return null;
-            const known = lineById.get(l.lineId)?.known;
+            const t = `translate(${l.x} ${l.y}) rotate(${l.angle})`;
             return <g key={l.lineId}>
-              {l.status === "bud" ? <circle cx={l.x} cy={l.y} r={3.5} fill="none" stroke="var(--foreground)" strokeWidth={1.2} />
-                : <circle cx={l.x} cy={l.y} r={5.5} fill={l.status === "leaf" ? "var(--primary)" : "var(--dry-leaf)"} />}
-              {known && <path d={`M${l.x - 2.5} ${l.y} l1.8 1.8 l3.2 -3.6`} fill="none" stroke="var(--background)" strokeWidth={1.4} strokeLinecap="round" />}
+              <path d={l.stem} stroke="var(--moss)" strokeWidth={1.2 * s} />
+              {l.status === "bud"
+                ? <path transform={t} d={leafPath(11 * s, 4 * s)} fill="var(--card)" stroke="var(--primary)" strokeOpacity={0.75} strokeWidth={1.2 * s} />
+                : <>
+                  <path transform={t} d={leafPath(18 * s, 7 * s)} fill={l.status === "leaf" ? "var(--primary)" : "var(--dry-leaf)"} />
+                  <path transform={t} d={`M${2 * s} 0 L${14 * s} 0`} stroke="var(--background)" strokeOpacity={0.25} strokeWidth={0.8 * s} />
+                </>}
+              {l.known && <circle cx={l.x} cy={l.y} r={2.2 * s} fill="var(--foreground)" />}
             </g>;
           })}
-          {/* weeds and fruit */}
-          {L.weeds.map((w: any) => <path key={w.tag} d={`M${w.x} ${w.y} q-1 -8 -6 -11 M${w.x} ${w.y} q1 -9 6 -12 M${w.x} ${w.y} v-9`} fill="none" stroke="var(--rust)" strokeWidth={2} strokeLinecap="round" />)}
-          {L.fruit.map((f: any) => <circle key={`${f.gameId}|${f.ply}`} cx={f.x} cy={f.y} r={5} fill="var(--gold)" />)}
+          {/* golden fruit hangs from its limb */}
+          {L.fruit.map((f: any) => <g key={`${f.gameId}|${f.ply}`}>
+            {f.stem && <path d={f.stem} fill="none" stroke="var(--moss)" strokeWidth={1.2 * s} />}
+            <circle cx={f.x} cy={f.y} r={5.5 * s} fill="var(--gold)" />
+            <circle cx={f.x - 1.6 * s} cy={f.y - 1.8 * s} r={1.5 * s} fill="white" opacity={0.5} />
+          </g>)}
+          {/* weeds at the ground */}
+          {L.weeds.map((w: any) => <path key={w.tag} d={`M${w.x} ${w.y} q${-1 * s} ${-8 * s} ${-6 * s} ${-11 * s} M${w.x} ${w.y} q${1 * s} ${-9 * s} ${6 * s} ${-12 * s} M${w.x} ${w.y} v${-9 * s}`} fill="none" stroke="var(--rust)" strokeWidth={2 * s} strokeLinecap="round" />)}
+          {/* one label per side for the next branch */}
+          {L.branches.filter((b: any) => b.showLabel).map((b: any) => <text key={b.id} x={b.labelX} y={b.labelY} fontSize={10.5 * s} fill="var(--muted-foreground)" textAnchor={b.anchor}>Opens at {b.opensAt}</text>)}
         </g>
         {/* invisible 44px tap areas, drawn last so they sit on top */}
         <g fill="transparent">
           {L.roots.map((r: any) => <path key={r.key} d={r.d} stroke="transparent" strokeWidth={HIT * 2} fill="none" role="button" aria-label={`Root: ${tree.roots.find((x) => x.key === r.key)?.label}`} className="cursor-pointer" onClick={() => onPick({ kind: "root", key: r.key })} />)}
           {L.branches.map((b: any) => <path key={b.id} d={b.d} stroke="transparent" strokeWidth={HIT * 2} fill="none" role="button" aria-label={`Branch: ${b.name}`} className="cursor-pointer" onClick={() => onPick({ kind: "branch", id: b.id })} />)}
-          {L.leaves.filter((l: any) => l.status !== "closed").map((l: any) => <circle key={l.lineId} cx={l.x} cy={l.y} r={HIT} role="button" aria-label={`Line: ${lineById.get(l.lineId)?.name ?? ""}`} className="cursor-pointer" onClick={() => onPick({ kind: "line", id: l.lineId })} />)}
-          {L.weeds.map((w: any) => <circle key={w.tag} cx={w.x} cy={w.y - 6} r={HIT} role="button" aria-label={`Weed: ${tree.weeds.find((x) => x.tag === w.tag)?.name}`} className="cursor-pointer" onClick={() => onPick({ kind: "weed", tag: w.tag })} />)}
+          {L.leaves.filter((l: any) => l.status !== "closed").map((l: any) => <circle key={l.lineId} cx={l.x} cy={l.y} r={HIT} role="button" aria-label={`Line: ${tree.lines[l.lineId]?.name ?? ""}`} className="cursor-pointer" onClick={() => onPick({ kind: "line", id: l.lineId })} />)}
+          {L.weeds.map((w: any) => <circle key={w.tag} cx={w.x} cy={w.y - 6 * s} r={HIT} role="button" aria-label={`Weed: ${tree.weeds.find((x) => x.tag === w.tag)?.name}`} className="cursor-pointer" onClick={() => onPick({ kind: "weed", tag: w.tag })} />)}
           {L.fruit.map((f: any) => <circle key={`${f.gameId}|${f.ply}`} cx={f.x} cy={f.y} r={HIT} role="button" aria-label="Golden fruit: a brilliant move" className="cursor-pointer" onClick={() => onPick({ kind: "fruit", key: `${f.gameId}|${f.ply}` })} />)}
         </g>
       </svg>}
