@@ -91,12 +91,12 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
 
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">Treat a disease · position {i + 1} of {positions.length}</p>
-      <h2 className="mt-1 break-words text-xl font-medium">{weed.name}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">vs {pos.opponent}{pos.date ? ` · ${pos.date}` : ""} · move {pos.moveNumber}</p>
+      <p className="truncate text-xs text-muted-foreground">Treat a disease · position {i + 1} of {positions.length}</p>
+      <h2 className="mt-1 truncate text-xl font-medium">{weed.name}</h2>
+      <p className="mt-1 truncate text-xs text-muted-foreground">vs {pos.opponent}{pos.date ? ` · ${pos.date}` : ""} · move {pos.moveNumber}</p>
     </div>
     <Board fen={shownFen ?? pos.fen} orientation={pos.color} movable={state === "think" ? pos.color : null} onMove={(f, t, p) => void onMove(f, t, p)} marks={[...lostMark, ...marks]} label="Disease position" />
-    <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
+    <div className="h-36 overflow-y-auto rounded-lg bg-card p-4" aria-live="polite">
       <p className={`text-sm leading-relaxed ${state === "solved" ? "text-primary" : state === "shown" ? "text-gold" : ""}`}>{text || <>In the game you played <b>{pos.played}</b>. {gameRefute ? gameRefute.text : "It cost you."} Find a move that keeps everything safe.</>}</p>
     </div>
     <div className="flex gap-3">

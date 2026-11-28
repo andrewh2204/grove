@@ -86,11 +86,11 @@ export function GrowFromHere({ startFen, me, level, onExit }: { startFen: string
 
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">Grow from here · you play {me === "w" ? "White" : "Black"}</p>
+      <p className="truncate text-xs text-muted-foreground">Grow from here · you play {me === "w" ? "White" : "Black"}</p>
       <h2 className="mt-1 text-xl font-medium">Bot at about {elo}</h2>
     </div>
     <Board fen={fen} orientation={me} movable={myTurn ? me : null} onMove={onMove} lastMove={last} label="Play-on board" />
-    <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
+    <div className="h-32 overflow-y-auto rounded-lg bg-card p-4" aria-live="polite">
       {over ? <p className="text-lg font-medium">{over}</p>
         : <>
           {feedback && <p className={`text-sm leading-relaxed ${feedback.tone}`}>{feedback.text}</p>}

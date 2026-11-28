@@ -44,9 +44,9 @@ export function GameReview({ game, startPly, sanOf, onBack, onGrow }: {
 
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">{game.color === "w" ? "You had White" : "You had Black"} · {game.result === "win" ? "won" : game.result === "loss" ? "lost" : game.result}{a?.acc != null ? ` · accuracy ${Math.round(a.acc)}%` : ""}</p>
-      <h2 className="mt-1 break-words text-xl font-medium">vs {game.color === "w" ? game.black : game.white}</h2>
-      <p className="mt-1 break-words text-xs text-muted-foreground">{game.date} · {game.opening}</p>
+      <p className="truncate text-xs text-muted-foreground">{game.color === "w" ? "You had White" : "You had Black"} · {game.result === "win" ? "won" : game.result === "loss" ? "lost" : game.result}{a?.acc != null ? ` · accuracy ${Math.round(a.acc)}%` : ""}</p>
+      <h2 className="mt-1 truncate text-xl font-medium">vs {game.color === "w" ? game.black : game.white}</h2>
+      <p className="mt-1 truncate text-xs text-muted-foreground">{game.date} · {game.opening}</p>
     </div>
     <Board fen={fen} orientation={game.color === "b" ? "b" : "w"} lastMove={last ? { from: last.from, to: last.to } : null} marks={marks} label={`Position after move ${Math.ceil(ply / 2)}`} />
     <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export function GameReview({ game, startPly, sanOf, onBack, onGrow }: {
       <input type="range" min={0} max={n} value={ply} onChange={(e) => setPly(+e.target.value)} className="h-11 flex-1 accent-[var(--moss)]" aria-label="Move slider" />
       <Button variant="secondary" size="icon" className="size-11" aria-label="Next move" onClick={() => setPly(Math.min(n, ply + 1))} disabled={ply === n}><ChevronRight /></Button>
     </div>
-    <div className="min-h-24 rounded-lg bg-card p-4" aria-live="polite">
+    <div className="h-40 overflow-y-auto rounded-lg bg-card p-4" aria-live="polite">
       {!last ? <p className="text-sm text-muted-foreground">Start of the game. Use the arrows to step through.</p> : <>
         <p className="text-sm"><span className="font-medium">{Math.ceil(ply / 2)}{(ply - 1) % 2 === 0 ? "." : "..."} {last.san}</span>
           {info && <span className={`ml-2 ${brilliant ? "text-gold" : CLS[info.cls]?.tone ?? ""}`}>{brilliant ? "Brilliant! A new star in your sky" : CLS[info.cls]?.label}</span>}

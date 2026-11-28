@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Sprout, Leaf, Swords, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { player, status, error, refresh } = useGroveDevice();
   const onboarding = status === "ready" && (!player?.chesscom_username || !player.last_import_at);
   const showNavigation = status === "ready" && !onboarding;
+  // Board screens (drills, reviews) hide the reading pill so nothing above the board can appear or vanish and shift it.
+  const search = useRouterState({ select: (r) => r.location.search as Record<string, unknown> });
+  const onBoard = ["line", "weed", "id"].some((k) => search?.[k] != null);
   return (
     <div className="min-h-svh bg-background text-foreground">
       <div className="grove-content mx-auto max-w-xl px-6 sm:px-9">
@@ -26,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <img src="/icon-192.png" alt="" width={44} height={44} className="size-11 rounded-lg" />
           <span className="text-2xl font-medium">Grove<span className="text-primary">.</span></span>
         </header>
-        {showNavigation && <AnalysisPill />}
+        {showNavigation && !onBoard && <AnalysisPill />}
         <main id="main-content">
           {status === "loading" ? <SproutingSeed message="Getting your Grove ready..." /> :
             status === "error" ? <div className="space-y-5 py-12"><p role="alert" className="text-sm text-rust">{error}</p><Button className="min-h-11" onClick={() => void refresh()}>Try again</Button></div> :

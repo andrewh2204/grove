@@ -37,8 +37,8 @@ function LineStudy({ line, onPractice, onExit }: { line: Line; onPractice: () =>
   const note = ply > 0 ? line.notes?.[ply - 1] : line.idea;
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">Study · {line.c === "w" ? "you play White" : "you play Black"}</p>
-      <h2 className="mt-1 break-words text-xl font-medium">{line.name}</h2>
+      <p className="truncate text-xs text-muted-foreground">Study · {line.c === "w" ? "you play White" : "you play Black"}</p>
+      <h2 className="mt-1 truncate text-xl font-medium">{line.name}</h2>
     </div>
     <Board fen={fenAt(line, ply)} orientation={line.c} lastMove={last ? { from: last.from, to: last.to } : null} label={`Study board, after ${ply} moves`} />
     {/* every move, tap one to jump there; your moves are brighter */}
@@ -54,8 +54,8 @@ function LineStudy({ line, onPractice, onExit }: { line: Line; onPractice: () =>
       <input type="range" min={0} max={n} value={ply} onChange={(e) => setPly(+e.target.value)} className="h-11 flex-1 accent-[var(--moss)]" aria-label="Move slider" />
       <Button variant="secondary" size="icon" className="size-11" aria-label="Next move" onClick={() => setPly(Math.min(n, ply + 1))} disabled={ply === n}><ChevronRight /></Button>
     </div>
-    <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
-      {ply > 0 && <p className="text-xs text-muted-foreground">{isMyTurn(line, ply - 1) ? "Your move" : "Their reply"} · {Math.ceil(ply / 2)}{(ply - 1) % 2 === 0 ? "." : "..."} {last?.san}</p>}
+    <div className="h-32 overflow-y-auto rounded-lg bg-card p-4" aria-live="polite">
+      {ply > 0 && <p className="truncate text-xs text-muted-foreground">{isMyTurn(line, ply - 1) ? "Your move" : "Their reply"} · {Math.ceil(ply / 2)}{(ply - 1) % 2 === 0 ? "." : "..."} {last?.san}</p>}
       <p className="mt-1 text-sm leading-relaxed">{note || (ply === 0 ? "Step through the moves, then practice." : "")}</p>
     </div>
     <div className="flex gap-3">
@@ -142,13 +142,13 @@ function LinePractice({ line, playerId, progress, allProgress, pace, onExit, onS
 
   return <div className="space-y-4">
     <div>
-      <p className="text-xs text-muted-foreground">{line.c === "w" ? "You play White" : "You play Black"} · move {Math.min(doneMine + 1, myMoves)} of {myMoves}{chunks.length > 1 ? ` · part ${chunk + 1} of ${chunks.length}` : ""}</p>
-      <h2 className="mt-1 break-words text-xl font-medium">{line.name}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">{progress?.mastered ? "Grown leaf · keeping it fresh" : `Clean runs: ${progress?.clean ?? 0} of ${target} to grow this leaf`}</p>
+      <p className="truncate text-xs text-muted-foreground">{line.c === "w" ? "You play White" : "You play Black"} · move {Math.min(doneMine + 1, myMoves)} of {myMoves}{chunks.length > 1 ? ` · part ${chunk + 1} of ${chunks.length}` : ""}</p>
+      <h2 className="mt-1 truncate text-xl font-medium">{line.name}</h2>
+      <p className="mt-1 truncate text-xs text-muted-foreground">{progress?.mastered ? "Grown leaf · keeping it fresh" : `Clean runs: ${progress?.clean ?? 0} of ${target} to grow this leaf`}</p>
     </div>
     <Board fen={fen} orientation={line.c} movable={mine && !result ? line.c : null} onMove={onMove}
       lastMove={last ? { from: last.from, to: last.to } : null} marks={marks} label={`Drill board for ${line.name}`} />
-    <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
+    <div className="h-32 overflow-y-auto rounded-lg bg-card p-4" aria-live="polite">
       {result ? <>
         <p className={`text-lg font-medium ${result.mastered ? "text-primary" : ""}`}>{result.message}</p>
         <p className="mt-1 text-sm text-muted-foreground">{slips.size === 0 ? "Every move first try." : `${slips.size} move${slips.size > 1 ? "s" : ""} needed another try.`}</p>
