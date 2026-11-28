@@ -15,6 +15,20 @@
       "when": 1795889739921,
       "tag": "0001_restrict_anonymous_events_to_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795891337628,
+      "tag": "0002_create_player_cloud_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795891497683,
+      "tag": "0003_touch_updated_at_on_cloud_saves",
+      "breakpoints": true
     }
   ]
 }

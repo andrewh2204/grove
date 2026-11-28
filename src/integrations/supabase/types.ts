@@ -32,6 +32,135 @@ export type Database = {
         }
         Relationships: []
       }
+      games: {
+        Row: {
+          analysis: Json | null
+          black_elo: number | null
+          color: string | null
+          date: string | null
+          id: string
+          opening: string | null
+          pgn: string
+          player_id: string
+          result: string | null
+          tclass: string | null
+          time: string | null
+          updated_at: string
+          white_elo: number | null
+        }
+        Insert: {
+          analysis?: Json | null
+          black_elo?: number | null
+          color?: string | null
+          date?: string | null
+          id: string
+          opening?: string | null
+          pgn: string
+          player_id: string
+          result?: string | null
+          tclass?: string | null
+          time?: string | null
+          updated_at?: string
+          white_elo?: number | null
+        }
+        Update: {
+          analysis?: Json | null
+          black_elo?: number | null
+          color?: string | null
+          date?: string | null
+          id?: string
+          opening?: string | null
+          pgn?: string
+          player_id?: string
+          result?: string | null
+          tclass?: string | null
+          time?: string | null
+          updated_at?: string
+          white_elo?: number | null
+        }
+        Relationships: []
+      }
+      leaves: {
+        Row: {
+          custom_line: Json | null
+          line_id: string
+          player_id: string
+          progress: Json | null
+          updated_at: string
+        }
+        Insert: {
+          custom_line?: Json | null
+          line_id: string
+          player_id: string
+          progress?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          custom_line?: Json | null
+          line_id?: string
+          player_id?: string
+          progress?: Json | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      players: {
+        Row: {
+          chesscom_username: string | null
+          last_import_at: string | null
+          planted_at: string
+          player_id: string
+          start_snapshot: Json | null
+          unlock_class: string | null
+          updated_at: string
+        }
+        Insert: {
+          chesscom_username?: string | null
+          last_import_at?: string | null
+          planted_at?: string
+          player_id: string
+          start_snapshot?: Json | null
+          unlock_class?: string | null
+          updated_at?: string
+        }
+        Update: {
+          chesscom_username?: string | null
+          last_import_at?: string | null
+          planted_at?: string
+          player_id?: string
+          start_snapshot?: Json | null
+          unlock_class?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      weeds_pulled: {
+        Row: {
+          at: string
+          game_id: string
+          id: string
+          player_id: string
+          ply: number
+          solved: boolean
+        }
+        Insert: {
+          at?: string
+          game_id: string
+          id?: string
+          player_id: string
+          ply: number
+          solved?: boolean
+        }
+        Update: {
+          at?: string
+          game_id?: string
+          id?: string
+          player_id?: string
+          ply?: number
+          solved?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

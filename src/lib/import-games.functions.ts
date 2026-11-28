@@ -3,7 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { chesscomInput, type ImportResult, type ProfileResult } from "./chesscom-input";
+import { chesscomInput, importInput, type ImportResult, type ProfileResult } from "./chesscom-input";
 import { ChessApiError, fetchChessProfile, fetchGamePgns } from "./chesscom-import.server";
 
 export const checkChessUsername = createServerFn({ method: "POST" })
@@ -19,11 +19,11 @@ export const checkChessUsername = createServerFn({ method: "POST" })
 
 // Public read-only Chess.com data; no auth or player records are sent to Cloud.
 export const importGames = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => chesscomInput.parse(input))
+  .inputValidator((input: unknown) => importInput.parse(input))
   .handler(async ({ data }): Promise<ImportResult> => {
     const contact = (process.env['GROVE_CONTACT']?.trim() || new URL(getRequest().url).origin).replace(/[\r\n]/g, "");
     const userAgent = `Grove chess trainer (open source; contact: ${contact})`;
-    try { return { ok: true, ...await fetchGamePgns(data.username, userAgent) }; }
+    try { return { ok: true, ...await fetchGamePgns(data.username, userAgent, fetch, undefined, data.since) }; }
     catch (error) {
       return { ok: false, error: error instanceof ChessApiError ? error.message : "Your games couldn't reach Grove just now. Please try again.", retryAfter: error instanceof ChessApiError ? error.retryAfter : null };
     }

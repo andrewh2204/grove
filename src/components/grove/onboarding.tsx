@@ -10,10 +10,12 @@ import { splitPgns } from "@/lib/grove";
 import { importedGameRecord } from "@/lib/grove-import-adapter";
 import { loadPlayer, savePlayer, saveImportedGames, type GameRecord, type PlayerRecord } from "@/lib/grove-storage";
 import { useGroveDevice } from "./device-provider";
+import { useGroveCloud } from "./cloud-provider";
 import { SproutingSeed } from "./sprouting-seed";
 
 export function Onboarding() {
   const { player, refresh } = useGroveDevice();
+  const cloud = useGroveCloud();
   const navigate = useNavigate();
   const checkUsername = useServerFn(checkChessUsername);
   const fetchGames = useServerFn(importGames);
@@ -153,6 +155,9 @@ export function Onboarding() {
           <Button variant="ghost" className="min-h-11 px-0 text-muted-foreground" onClick={() => { setStep("username"); setError(null); }}><ArrowLeft />Different username</Button>
         </div>
       )}
+      {step === "username" && (cloud.user
+        ? <p role="status" className="mt-6 text-sm leading-relaxed text-muted-foreground">{cloud.message ?? (cloud.status === "syncing" ? "Looking for your tree..." : `Signed in as ${cloud.user.email ?? "you"}. No saved tree yet, so start with your username.`)}</p>
+        : <Button variant="link" className="mt-6 min-h-11 px-0 text-muted-foreground underline" onClick={() => cloud.openSave("restore")}>Already growing? Sign in</Button>)}
       <div className="mt-10 flex items-start gap-2.5 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-moss" aria-hidden="true" />
         <p>No account. No password. Saved on this device.<br />Clearing site data removes your progress.</p>

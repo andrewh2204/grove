@@ -40,18 +40,20 @@ export async function chessFetch(url: string, userAgent: string, fetcher: typeof
 }
 
 const archivesSchema = z.object({ archives: z.array(z.string()).max(2400) });
-export function latestArchives(archives: string[], username: string): string[] {
+export function latestArchives(archives: string[], username: string, since?: string): string[] {
   // Ignore arbitrary URLs in the provider response; rebuild only validated monthly endpoints.
   const prefix = `https://api.chess.com/pub/player/${username}/games/`;
   const months = archives.filter((url) => url.toLowerCase().startsWith(prefix))
-    .map((url) => url.slice(prefix.length)).filter((month) => /^\d{4}\/(0[1-9]|1[0-2])$/.test(month));
+    .map((url) => url.slice(prefix.length)).filter((month) => /^\d{4}\/(0[1-9]|1[0-2])$/.test(month))
+    // Incremental imports skip months before the last import (string order matches YYYY/MM).
+    .filter((month) => !since || month >= since);
   return [...new Set(months)].sort().slice(-MAX_ARCHIVES).reverse().map((month) => `${prefix}${month}/pgn`);
 }
 
-export async function fetchGamePgns(username: string, userAgent: string, fetcher: typeof fetch = fetch, wait: Wait = delay): Promise<{ pgn: string; months: number }> {
+export async function fetchGamePgns(username: string, userAgent: string, fetcher: typeof fetch = fetch, wait: Wait = delay, since?: string): Promise<{ pgn: string; months: number }> {
   const response = await chessFetch(`https://api.chess.com/pub/player/${username}/games/archives`, userAgent, fetcher, wait);
   const { archives } = archivesSchema.parse(await response.json());
-  const urls = latestArchives(archives, username);
+  const urls = latestArchives(archives, username, since);
   const texts: string[] = [];
   let length = 0;
   for (const url of urls) {
