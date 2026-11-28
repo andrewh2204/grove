@@ -73,7 +73,7 @@ function Games() {
         return <li key={r.id}><button className="flex min-h-16 w-full items-center gap-3 border-b border-border py-3 text-left" onClick={() => void navigate({ to: "/games", search: { id: r.id } })}>
           <span className={`size-2.5 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-sm">vs {g.color === "w" ? g.black : g.white} <span className="text-muted-foreground">· {g.result === "win" ? "Won" : g.result === "loss" ? "Lost" : "Draw"}</span>{a?.br?.length ? <span className="text-gold"> · fruit</span> : null}</span>
+            <span className="block break-words text-sm">vs {g.color === "w" ? g.black : g.white} <span className="text-muted-foreground">· {g.result === "win" ? "Won" : g.result === "loss" ? "Lost" : "Draw"}</span>{a?.br?.length ? <span className="text-gold"> · ★ brilliant</span> : null}</span>
             <span className="block truncate text-xs text-muted-foreground">{g.date} · {g.tclass} · {g.opening}{a?.acc != null ? ` · ${Math.round(a.acc)}%` : ""}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
