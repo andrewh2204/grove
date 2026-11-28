@@ -37,6 +37,27 @@ export interface WeedPulledRecord {
 
 const DATABASE = "grove-device";
 let connection: Promise<IDBDatabase> | undefined;
+let changes: BroadcastChannel | undefined;
+const CHANGE_EVENT = "grove-device-change";
+
+// Notify the mounted app and other tabs only after a write has committed.
+function changeChannel() {
+  if (!changes && typeof BroadcastChannel !== "undefined") {
+    changes = new BroadcastChannel(CHANGE_EVENT);
+    changes.onmessage = () => window.dispatchEvent(new Event(CHANGE_EVENT));
+  }
+  return changes;
+}
+function notifyChange() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+  changeChannel()?.postMessage("changed");
+}
+export function subscribeDeviceChanges(listener: () => void): () => void {
+  changeChannel();
+  window.addEventListener(CHANGE_EVENT, listener);
+  return () => window.removeEventListener(CHANGE_EVENT, listener);
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   if (connection) return connection;
@@ -88,6 +109,39 @@ export async function savePlayer(player: PlayerRecord): Promise<void> {
   const done = finished(tx);
   tx.objectStore("players").put(player);
   await done;
+  notifyChange();
+}
+// Read-modify-write keeps imports and other tabs from overwriting earned data.
+export async function saveGameAnalysis(playerId: string, gameId: string, analysis: unknown): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction("games", "readwrite");
+  const done = finished(tx);
+  const store = tx.objectStore("games");
+  const request = store.get([playerId, gameId]);
+  request.onsuccess = () => {
+    const record = request.result as GameRecord | undefined;
+    if (!record) { tx.abort(); return; }
+    store.put({ ...record, analysis });
+  };
+  await done;
+  notifyChange();
+}
+export async function saveStartSnapshotIfMissing(playerId: string, snapshot: unknown): Promise<void> {
+  const db = await openDatabase();
+  const tx = db.transaction("players", "readwrite");
+  const done = finished(tx);
+  let saved = false;
+  const store = tx.objectStore("players");
+  const request = store.get(playerId);
+  request.onsuccess = () => {
+    const player = request.result as PlayerRecord | undefined;
+    if (player && player.start_snapshot == null) {
+      store.put({ ...player, start_snapshot: snapshot });
+      saved = true;
+    }
+  };
+  await done;
+  if (saved) notifyChange();
 }
 export async function loadGames(playerId: string): Promise<GameRecord[]> {
   const db = await openDatabase();
@@ -113,8 +167,10 @@ export async function saveImportedGames(player: PlayerRecord, games: GameRecord[
         if (lookup.result === undefined) { store.add(game); added++; }
       };
     }
-    tx.objectStore("players").put({ ...player, last_import_at: importedAt });
-    tx.oncomplete = () => resolve(added);
+    const playerStore = tx.objectStore("players");
+    const current = playerStore.get(player.player_id);
+    current.onsuccess = () => playerStore.put({ ...player, ...current.result, last_import_at: importedAt });
+    tx.oncomplete = () => { notifyChange(); resolve(added); };
     tx.onabort = tx.onerror = () => reject(new Error("Couldn't save your games on this device. Free some storage and try again."));
   });
 }
@@ -128,6 +184,7 @@ export async function saveLeaf(leaf: LeafRecord): Promise<void> {
   const done = finished(tx);
   tx.objectStore("leaves").put(leaf);
   await done;
+  notifyChange();
 }
 export async function loadWeedsPulled(playerId: string): Promise<WeedPulledRecord[]> {
   const db = await openDatabase();
@@ -139,4 +196,5 @@ export async function saveWeedPulled(weed: WeedPulledRecord): Promise<void> {
   const done = finished(tx);
   tx.objectStore("weeds_pulled").add(weed);
   await done;
+  notifyChange();
 }

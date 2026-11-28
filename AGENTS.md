@@ -59,3 +59,5 @@ Grove: free, mobile-first, open-source (GPLv3) chess trainer. Players enter a Ch
 - Define theme roles in the global stylesheet and use the shared Button for navigation controls, so styling and touch sizes remain consistent.
 - Import the supplied chess module through `@/lib/grove`; keep its files and the browser worker unchanged so the externally maintained logic stays intact.
 - Keep the supplied install icons as static public files so future app manifests and Apple home-screen links can reference stable paths.
+- Keep background analysis in a browser-only singleton queue with a cross-tab Web Lock and per-game committed saves; this prevents overlapping analysis and resumes from durable records.
+- Recompute the tree from stored PGNs, analyses, and leaves after committed storage notifications; persist only an atomic first snapshot so imports cannot overwrite the baseline.

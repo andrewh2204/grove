@@ -7,3 +7,6 @@
 - [x] Step 3: device-only player, game, leaf, and weed storage; Cloud insert-only events with no player identity.
 - [x] Step 3: username confirmation, sequential 12-month PGN import with 429 backoff, browser parsing, duplicate-safe saving, and imported count.
 - [x] Step 3: verify onboarding, real import, duplicate handling, reload persistence, anonymous event access, and phone layout.
+- [x] Step 4: resumable, newest-first sequential browser analysis with per-game saves and shared progress details.
+- [x] Step 4: recomputed text tree summary and one-time starting snapshot, reacting to games and leaves.
+- [x] Step 4: test queue rules, real worker analysis, reload/resume, storage updates, and 375px navigation.

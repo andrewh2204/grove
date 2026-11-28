@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useGroveDevice } from "./device-provider";
 import { Onboarding } from "./onboarding";
 import { SproutingSeed } from "./sprouting-seed";
+import { AnalysisPill } from "./analysis-pill";
 
 const tabs = [
   { to: "/", label: "Grow", icon: Sprout },
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <img src="/icon-192.png" alt="" width={44} height={44} className="size-11 rounded-lg" />
           <span className="text-2xl font-medium">Grove<span className="text-primary">.</span></span>
         </header>
+        {showNavigation && <AnalysisPill />}
         <main id="main-content">
           {status === "loading" ? <SproutingSeed message="Getting your Grove ready..." /> :
             status === "error" ? <div className="space-y-5 py-12"><p role="alert" className="text-sm text-rust">{error}</p><Button className="min-h-11" onClick={() => void refresh()}>Try again</Button></div> :
