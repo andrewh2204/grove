@@ -47,3 +47,7 @@ Grove: free, mobile-first, open-source (GPLv3) chess trainer. Players enter a Ch
 - UX: one clear next step and only one bright green button per screen; plain-word subtitles for themed terms; 44px tap targets; test at 375px; no sign-up walls/pop-ups/paywalls/ads; one win animation, respect reduce-motion; color never alone; no guilt; always a way back; friendly loading states.
 - Process: build in 8 small steps, only what each message asks. Ask before schema changes, new packages, or paid services. Small commented components. After each step, tell user what to test on their phone.
 - Later, not now: Lichess sign-in, tip link, custom domain.
+
+## Integration architecture
+- Import the supplied chess module through `@/lib/grove`; keep its files and the browser worker unchanged so the externally maintained logic stays intact.
+- Keep the supplied install icons as static public files so future app manifests and Apple home-screen links can reference stable paths.
