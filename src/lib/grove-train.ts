@@ -97,7 +97,7 @@ export function weedPositions(
 /** Plain-word name and tip for a weed tag. */
 export function weedInfo(tag: string): { name: string; tip: string } {
   const t = (TAGS as any)[tag];
-  return { name: t?.name ?? "Weed", tip: t?.tip ?? "" };
+  return { name: t?.name ?? "Disease", tip: t?.tip ?? "" };
 }
 
 /** The player's learning pace from all their saved leaves. */
@@ -133,7 +133,7 @@ export function trainingHistory(
   for (const w of pulled) {
     const tag = ((byId.get(w.game_id)?.analysis as any)?.moves?.[w.ply]?.tags ?? [])[0] as string | undefined;
     const name = tag ? weedInfo(tag).name : "A weed";
-    items.push({ at: Date.parse(w.at) || 0, kind: "weed", title: name, detail: w.solved ? "Pulled: you found a better move" : "Shown the better move", good: w.solved,
+    items.push({ at: Date.parse(w.at) || 0, kind: "weed", title: name, detail: w.solved ? "Treated: you found a better move" : "Shown the better move", good: w.solved,
       search: tag ? { weed: tag, game: w.game_id, ply: w.ply } : {} });
   }
   return items.sort((a, b) => b.at - a.at).slice(0, limit);
