@@ -242,7 +242,7 @@ export function todayPlan(tree) {
     ? { type: 'refresh', title: `Confirm ${dry.length} line${dry.length > 1 ? 's' : ''} you already know`, subtitle: 'One quick run each and they count as grown', lineIds: dry }
     : { type: 'refresh', title: `Refresh ${dry.length} dry leaf${dry.length > 1 ? 'ves' : ''}`, subtitle: 'Quick review so your lines stick', lineIds: dry });
   const w = tree.weeds[0];
-  if (w && w.examples.length) steps.push({ type: 'weed', title: `Pull a weed: ${w.name.toLowerCase()}`, subtitle: 'Fix a mistake from your own games', tag: w.tag, positions: w.examples.slice(0, 3) });
+  if (w && w.examples.length) steps.push({ type: 'weed', title: `Treat a disease: ${w.name.toLowerCase()}`, subtitle: 'Fix a mistake from your own games', tag: w.tag, positions: w.examples.slice(0, 3) });
   if (bud) steps.push({ type: 'grow', title: `Grow a leaf: ${tree.lines[bud.lineId].name}`, subtitle: 'Learn the next line on your branch', ...bud });
   return steps;
 }
