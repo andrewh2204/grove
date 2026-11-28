@@ -5,15 +5,47 @@ import { Button } from "@/components/ui/button";
 import type { Spot, Tier } from "@/lib/grove-tiers";
 
 // Marker looks per kind. Colour is never the only signal: each card also says what it is.
-const MARK: Record<Spot["kind"], { fill: string; ring: string; label: string }> = {
-  bud: { fill: "transparent", ring: "#9AFBE6", label: "Bud" },
-  leaf: { fill: "#4FE08A", ring: "#4FE08A", label: "Leaf" },
-  dry: { fill: "#C9A86A", ring: "#C9A86A", label: "Dry leaf" },
-  known: { fill: "transparent", ring: "#F2C14E", label: "Known line" },
-  weed: { fill: "#E07A4F", ring: "#E07A4F", label: "Weed" },
-  root: { fill: "transparent", ring: "#E07A4F", label: "Root" },
-  fruit: { fill: "#F2C14E", ring: "#F2C14E", label: "Star" },
+const MARK: Record<Spot["kind"], { ring: string; label: string }> = {
+  bud: { ring: "#9AFBE6", label: "Bud" },
+  leaf: { ring: "#9AFBE6", label: "Leaf" },
+  dry: { ring: "#C9A86A", label: "Dry leaf" },
+  known: { ring: "#9AFBE6", label: "Known line" },
+  weed: { ring: "#B98A68", label: "Blight" },
+  root: { ring: "#7FD9C2", label: "Root" },
+  fruit: { ring: "#F4E3B0", label: "Star" },
 };
+
+// Small stable random number per spot, so each leaf keeps its own angle.
+const hash = (k: string) => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+const LEAF = (L: number) => `M0 ${L * 0.5} C${-L * 0.42} ${L * 0.15} ${-L * 0.34} ${-L * 0.3} 0 ${-L * 0.55} C${L * 0.34} ${-L * 0.3} ${L * 0.42} ${L * 0.15} 0 ${L * 0.5}Z`;
+
+/** How a spot is drawn: at the scale of the picture, in its own light, so it sits in the art. */
+function SpotArt({ s, at, u, selected }: { s: Spot; at: [number, number]; u: number; selected: boolean }) {
+  const [x, y] = at;
+  const halo = selected ? <circle cx={x} cy={y} r={u * 1.35} fill="none" stroke="#E6EEEA" strokeOpacity={0.45} strokeWidth={u * 0.07} className="grove-breathe" /> : null;
+  if (s.kind === "fruit") return <g>
+    <circle cx={x} cy={y} r={u * (selected ? 0.32 : 0.2)} fill="#FFF6DA" filter="url(#spot-glow)" />{halo}
+  </g>;
+  if (s.kind === "root") {
+    const care = s.subtitle.includes("Needs care"), unknown = s.subtitle.includes("Not read");
+    return <g><circle cx={x} cy={y} r={u * 0.26} fill={care ? "#5FA79A" : "#BFFFEF"} opacity={unknown ? 0.25 : care ? 0.5 : 0.8} filter="url(#spot-glow)" />{halo}</g>;
+  }
+  if (s.kind === "weed") return <g>
+    <ellipse cx={x} cy={y} rx={u * 0.95} ry={u * 0.6} fill="url(#blight)" transform={`rotate(${(hash(s.key) - 0.5) * 60} ${x} ${y})`} />
+    {[0.3, 0.55, 0.8].map((k, i) => <circle key={i} cx={x + (hash(s.key + i) - 0.5) * u * 1.4} cy={y + (hash(s.key + k) - 0.5) * u * 0.8} r={u * 0.09} fill="#1A120D" opacity={0.8} />)}
+    {selected && <ellipse cx={x} cy={y} rx={u * 1.15} ry={u * 0.78} fill="none" stroke="#B98A68" strokeOpacity={0.55} strokeWidth={u * 0.06} className="grove-breathe" />}
+  </g>;
+  // Leaves: an outline in the tree's own light. Grown ones fill in, dry ones turn amber.
+  const L = u * 1.7, rot = (hash(s.key) - 0.5) * 110;
+  const stroke = s.kind === "dry" ? "#C9A86A" : "#BFFFEF";
+  const fill = s.kind === "leaf" ? "#7FF2D2" : s.kind === "dry" ? "#C9A86A" : "none";
+  return <g transform={`translate(${x} ${y}) rotate(${rot})`}>
+    <path d={LEAF(L)} fill={fill} fillOpacity={0.28} stroke={stroke} strokeOpacity={selected ? 1 : s.kind === "bud" ? 0.55 : 0.8} strokeWidth={u * (selected ? 0.13 : 0.09)} filter="url(#spot-glow)" />
+    <path d={`M0 ${L * 0.45} L0 ${-L * 0.4}`} stroke={stroke} strokeOpacity={0.4} strokeWidth={u * 0.05} />
+    {s.kind === "known" && <circle r={u * 0.12} fill="#BFFFEF" />}
+    {selected && <circle r={u * 1.35} fill="none" stroke="#E6EEEA" strokeOpacity={0.45} strokeWidth={u * 0.07} className="grove-breathe" />}
+  </g>;
+}
 
 type View = { x: number; y: number; s: number };
 
@@ -133,7 +165,8 @@ export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spo
     }, 140);
   }
 
-  const marker = 30 / view.s; // markers keep the same size on screen at any zoom
+  // Spot art is drawn to the scale of the picture; the big tree has finer detail, so its spots are smaller.
+  const u = tier.w * (tier.n === 6 ? 0.0075 : 0.012);
   const current = spots[sel];
 
   return <div className="fixed inset-0 z-[60] flex flex-col bg-[#0B141C]" role="dialog" aria-label="Your tree">
@@ -145,15 +178,18 @@ export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spo
     <div ref={stage} className="relative flex-1 touch-none overflow-hidden" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onWheel={wheel}>
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: tier.w, height: tier.h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, transition: animate ? "transform 450ms cubic-bezier(0.2,0.7,0.2,1)" : "none" }}>
         <img src={tier.src} alt="" width={tier.w} height={tier.h} draggable={false} className="pointer-events-none block select-none" />
-        {spots.map((s, i) => s.at && <button key={s.key} aria-label={`${MARK[s.kind].label}: ${s.title}`}
-          className="absolute rounded-full"
-          style={{ left: s.at[0] * tier.w, top: s.at[1] * tier.h, width: marker * 1.6, height: marker * 1.6, transform: "translate(-50%, -50%)" }}
-          onClick={() => { if (!gesture.current.moved) pick(i); }}>
-          {s.kind === "fruit"
-            ? <span className="absolute inset-[12%]" style={{ background: "#F2C14E", clipPath: "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)", filter: `drop-shadow(0 0 ${8 / view.s}px #F2C14E)` }} />
-            : <span className="absolute inset-[22%] rounded-full" style={{ background: MARK[s.kind].fill, border: `${2.5 / view.s}px solid ${MARK[s.kind].ring}`, boxShadow: `0 0 ${12 / view.s}px ${MARK[s.kind].ring}`, opacity: i === sel ? 1 : 0.85 }} />}
-          {i === sel && <span className="absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" style={{ border: `${2 / view.s}px solid ${MARK[s.kind].ring}` }} />}
-        </button>)}
+        <svg className="pointer-events-none absolute inset-0" width={tier.w} height={tier.h} viewBox={`0 0 ${tier.w} ${tier.h}`} aria-hidden="true">
+          <defs>
+            <style>{".grove-breathe{animation:grove-breathe 2.4s ease-in-out infinite}@keyframes grove-breathe{0%,100%{opacity:.35}50%{opacity:1}}@media (prefers-reduced-motion: reduce){.grove-breathe{animation:none}}"}</style>
+            <filter id="spot-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={u * 0.35} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+            <radialGradient id="blight"><stop offset="0" stopColor="#07090A" stopOpacity={0.95} /><stop offset="0.55" stopColor="#2A1D14" stopOpacity={0.7} /><stop offset="1" stopColor="#2A1D14" stopOpacity={0} /></radialGradient>
+          </defs>
+          {spots.map((s, i) => s.at && <SpotArt key={s.key} s={s} at={[s.at[0] * tier.w, s.at[1] * tier.h]} u={u} selected={i === sel} />)}
+        </svg>
+        {/* invisible tap targets, a steady 40px on screen at any zoom */}
+        {spots.map((s, i) => s.at && <button key={s.key} aria-label={`${MARK[s.kind].label}: ${s.title}`} className="absolute rounded-full"
+          style={{ left: s.at[0] * tier.w, top: s.at[1] * tier.h, width: 40 / view.s, height: 40 / view.s, transform: "translate(-50%, -50%)" }}
+          onClick={() => { if (!gesture.current.moved) pick(i); }} />)}
       </div>
       {current && !current.at && <p className="absolute inset-x-0 top-3 text-center text-xs text-muted-foreground">This one grows on a bigger tree. You can still start it below.</p>}
     </div>
