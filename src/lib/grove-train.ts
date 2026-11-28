@@ -1,0 +1,106 @@
+import { parseGame, learningPace, TAGS } from "@/lib/grove";
+import type { GameRecord, LeafRecord, WeedPulledRecord } from "./grove-storage";
+import type { TreeSummary } from "./grove-tree-summary";
+
+/** One line the player can drill, with where it sits on their tree. */
+export interface TrainLine {
+  id: string;
+  name: string;
+  branch: string;
+  status: "leaf" | "dry" | "bud" | "closed";
+  known: boolean;
+  /** Next review time for grown leaves (ms), 0 if none. */
+  due: number;
+  /** Clean runs so far towards growing this leaf. */
+  clean: number;
+}
+export interface TrainLists {
+  /** Leaves to look after first: dry leaves and lines you already play, oldest due first. */
+  refresh: TrainLine[];
+  /** Buds ready to learn, grouped by branch in tree order. */
+  grow: { branch: string; lines: TrainLine[] }[];
+  /** Grown leaves not due yet. */
+  grown: TrainLine[];
+  /** Lines waiting for the one before them. */
+  waiting: number;
+}
+
+// Sorts every line on the tree into what to do now. Pure, so it can be tested.
+export function trainingLists(tree: TreeSummary, progress: Record<string, any>): TrainLists {
+  const refresh: TrainLine[] = [], grown: TrainLine[] = [], grow: TrainLists["grow"] = [];
+  let waiting = 0;
+  for (const color of ["w", "b"] as const) {
+    for (const br of tree.branches[color]) {
+      if (br.locked) continue;
+      const buds: TrainLine[] = [];
+      for (const l of br.lines) {
+        const p = progress[l.id] ?? null;
+        const item: TrainLine = { id: l.id, name: l.name, branch: `${br.name} · ${color === "w" ? "White" : "Black"}`, status: l.status, known: l.known, due: p?.due ?? 0, clean: p?.clean ?? 0 };
+        if (l.status === "dry" || l.known) refresh.push(item);
+        else if (l.status === "bud") buds.push(item);
+        else if (l.status === "leaf") grown.push(item);
+        else waiting++;
+      }
+      if (buds.length) grow.push({ branch: `${br.name} · ${color === "w" ? "White" : "Black"}`, lines: buds });
+    }
+  }
+  refresh.sort((a, b) => (a.known === b.known ? a.due - b.due : a.known ? 1 : -1));
+  grown.sort((a, b) => a.due - b.due);
+  return { refresh, grow, grown, waiting };
+}
+
+/** A position from the player's own games where a weed grew. */
+export interface WeedPosition {
+  gameId: string;
+  ply: number;
+  fen: string;
+  /** Who is to move (the player). */
+  color: "w" | "b";
+  played: string;
+  best: string | null;
+  opponent: string;
+  date: string;
+  moveNumber: number;
+}
+
+// Turns a weed's examples into board positions, skipping ones already pulled, newest first.
+export function weedPositions(
+  examples: { id: string; ply: number }[],
+  records: GameRecord[],
+  username: string,
+  pulled: WeedPulledRecord[] = [],
+  limit = 5,
+): WeedPosition[] {
+  const done = new Set(pulled.filter((w) => w.solved).map((w) => `${w.game_id}|${w.ply}`));
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const out: WeedPosition[] = [];
+  for (const ex of examples) {
+    if (out.length >= limit) break;
+    if (done.has(`${ex.id}|${ex.ply}`)) continue;
+    const rec = byId.get(ex.id);
+    if (!rec) continue;
+    let g: any;
+    try { g = parseGame(rec.pgn, username); } catch { continue; }
+    const m = g.moves?.[ex.ply];
+    const a = (rec.analysis as any)?.moves?.[ex.ply];
+    if (!m || !a) continue;
+    out.push({
+      gameId: ex.id, ply: ex.ply, fen: m.before, color: ex.ply % 2 === 0 ? "w" : "b",
+      played: m.san, best: a.best ?? null,
+      opponent: g.color === "w" ? g.black : g.white, date: g.date ?? "",
+      moveNumber: Math.floor(ex.ply / 2) + 1,
+    });
+  }
+  return out;
+}
+
+/** Plain-word name and tip for a weed tag. */
+export function weedInfo(tag: string): { name: string; tip: string } {
+  const t = (TAGS as any)[tag];
+  return { name: t?.name ?? "Weed", tip: t?.tip ?? "" };
+}
+
+/** The player's learning pace from all their saved leaves. */
+export function paceFrom(leaves: LeafRecord[], now = Date.now()) {
+  return learningPace(Object.fromEntries(leaves.map((l) => [l.line_id, l.progress])), now);
+}
