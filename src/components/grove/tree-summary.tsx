@@ -16,7 +16,7 @@ export function GrowthSummary({ tree, plan }: { tree: TreeSummary; plan: TodaySt
     <section className="py-7" aria-labelledby="growth-heading">
       <h2 id="growth-heading" className="text-lg font-medium">Your growth</h2>
       <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5">
-        <div><dt className="text-xs text-muted-foreground">Rating used · {timeControls[tree.tclass] ?? tree.tclass}</dt><dd className="mt-1 text-3xl font-medium">{tree.rating ?? "Unrated"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Grove level · {timeControls[tree.tclass] ?? tree.tclass}</dt><dd className="mt-1 text-3xl font-medium">{tree.level ?? "Unrated"}</dd><dd className="mt-1 text-xs text-muted-foreground">Unlocked up to {tree.rating ?? "—"}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Rings · rating milestones</dt><dd className="mt-1 text-3xl font-medium">{tree.rings}</dd></div>
       </dl>
       <p className="mt-5 text-sm text-muted-foreground">{tree.nextUnlock ? `Next unlock: ${tree.nextUnlock.at} rating · ${tree.nextUnlock.pointsAway} points away` : "All rating levels unlocked."}</p>

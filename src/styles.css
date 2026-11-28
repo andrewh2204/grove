@@ -147,3 +147,12 @@
   .grove-sprout { animation: none; transform: none; }
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* Grove tree: grows up from the seed once, skipped for reduce-motion. */
+@keyframes grove-grow {
+  from { transform: scale(0.05); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .grove-grow { animation: grove-grow 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}

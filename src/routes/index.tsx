@@ -3,6 +3,10 @@ import { useGroveDevice } from "@/components/grove/device-provider";
 import { GrowthSummary } from "@/components/grove/tree-summary";
 import { KeepTreeSafeCard } from "@/components/grove/keep-tree-safe-card";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { GroveTree, type TreePick } from "@/components/grove/grove-tree";
+import type { TodayStep, TreeSummary } from "@/lib/grove-tree-summary";
 import { grovePageHead } from "@/lib/grove-page-head";
 
 // The home route ships no og:image, so serve-time hosting can inject the
@@ -13,18 +17,46 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { games, player, skipped, tree, plan, treeError, refresh } = useGroveDevice();
+  const { games, player, skipped, tree, plan, fruitDetails, treeError, refresh } = useGroveDevice();
+  const [pick, setPick] = useState<TreePick | null>(null);
+  const [details, setDetails] = useState(false);
   return (
     <section className="flex min-h-[calc(100svh-208px)] flex-col">
       <div className="border-b border-border pb-7 pt-5">
         <h1 className="text-[32px] font-medium leading-tight">Grow</h1>
-        <p className="mt-2 break-words text-sm text-muted-foreground">Taking root, @{player?.chesscom_username}.</p>
+        {tree ? <>
+          <p className="mt-3 text-3xl font-medium">Grove level {tree.level ?? "—"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Unlocked up to {tree.rating ?? "—"}</p>
+        </> : <p className="mt-2 break-words text-sm text-muted-foreground">Taking root, @{player?.chesscom_username}.</p>}
         <p className="mt-4 text-xs text-muted-foreground" aria-label={`${games} games imported`}>{games.toLocaleString()} {games === 1 ? "game" : "games"} imported · saved on this device</p>
       </div>
       {skipped > 0 && <p role="status" className="mt-5 text-sm leading-relaxed text-dry-leaf">{skipped} {skipped === 1 ? "variant game was" : "variant games were"} skipped. Only standard chess games could be read.</p>}
       {treeError && <div className="space-y-3 py-5"><p role="alert" className="break-words text-sm text-rust">Couldn't build your growth summary: {treeError}</p><Button variant="secondary" className="min-h-11" onClick={() => void refresh()}>Try again</Button></div>}
       {tree && <KeepTreeSafeCard />}
-      {tree ? <GrowthSummary tree={tree} plan={plan} /> : !treeError && <p role="status" className="py-8 text-sm text-muted-foreground">Gathering your growth...</p>}
+      {tree ? <div className="space-y-5 pt-5">
+        <TodayCard tree={tree} step={plan[0]} onStart={setPick} />
+        <GroveTree tree={tree} username={player?.chesscom_username ?? "grove"} fruitDetails={fruitDetails} pick={pick} onPick={setPick} />
+        <Button variant="ghost" className="min-h-11 w-full justify-between text-muted-foreground" aria-expanded={details} onClick={() => setDetails((d) => !d)}>
+          Details<ChevronDown className={details ? "rotate-180" : ""} aria-hidden="true" />
+        </Button>
+        {details && <GrowthSummary tree={tree} plan={plan} />}
+      </div> : !treeError && <p role="status" className="py-8 text-sm text-muted-foreground">Gathering your growth...</p>}
     </section>
   );
+}
+
+/** The one next step from todayPlan, with the screen's only bright green button. */
+function TodayCard({ tree, step, onStart }: { tree: TreeSummary; step: TodayStep | undefined; onStart: (p: TreePick) => void }) {
+  const s = step as (TodayStep & { lineId?: string; lineIds?: string[]; tag?: string }) | undefined;
+  const target: TreePick | null = s?.lineId ? { kind: "line", id: s.lineId } : s?.lineIds?.[0] ? { kind: "line", id: s.lineIds[0] } : s?.tag ? { kind: "weed", tag: s.tag } : null;
+  const next = tree.nextUnlock ? ` · ${tree.nextUnlock.pointsAway} points to your next branch` : " · every branch is open";
+  return <div>
+    <div className="rounded-lg bg-card p-5">
+      <p className="text-xs text-muted-foreground">Today</p>
+      <p className="mt-1 break-words text-lg font-medium">{s?.title ?? "Your tree is resting"}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{s?.subtitle ?? "Play a few games and come back to grow."}</p>
+      {target && <Button className="mt-4 min-h-11 w-full" onClick={() => onStart(target)}>Start</Button>}
+    </div>
+    <p className="mt-3 text-center text-xs text-muted-foreground">{tree.rings} {tree.rings === 1 ? "ring" : "rings"}{next}</p>
+  </div>;
 }
