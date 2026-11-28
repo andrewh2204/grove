@@ -248,39 +248,5 @@ export function todayPlan(tree) {
 }
 
 /* ---------- Layout for drawing the tree ---------- */
-
-function seeded(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-
-// Positions for an SVG of size width x height. The same tree + seed always gives the same picture.
-// Returns { ground, trunk: { x, y, w, h, rings: [y] }, roots: [{ key, health, d }], boughs: [{ color, d }],
-//   branches: [{ id, color, name, locked, opensAt, d, labelX, labelY }], leaves: [{ lineId, branchId, status, x, y }],
-//   weeds: [{ tag, x, y }], fruit: [{ gameId, ply, x, y }] }
-export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } = {}) {
-  const rnd = seeded(String(seed)); const cx = width / 2, ground = height * 0.78;
-  const trunkH = Math.min(height * 0.42, 90 + tree.rings * 14), trunkW = 18 + Math.min(tree.rings, 15) * 1.6;
-  const top = ground - trunkH;
-  const trunk = { x: cx - trunkW / 2, y: top, w: trunkW, h: trunkH, rings: Array.from({ length: Math.min(tree.rings, 20) }, (_, i) => ground - (i + 1) * (trunkH / (Math.min(tree.rings, 20) + 1))) };
-  const roots = tree.roots.map((r, i) => { const dir = i % 2 ? 1 : -1, spread = 30 + i * 22; return { key: r.key, health: r.health, d: `M${cx} ${ground} C${cx + dir * spread * 0.4} ${ground + 18} ${cx + dir * spread} ${ground + 26 + i * 6} ${cx + dir * (spread + 26)} ${ground + 40 + i * 8}` }; });
-  const boughs = []; const branches = []; const leaves = [];
-  for (const color of ['w', 'b']) {
-    const dir = color === 'w' ? -1 : 1; const list = tree.branches[color];
-    const bx = cx + dir * width * 0.36, by = top - height * 0.12;
-    boughs.push({ color, d: `M${cx + dir * trunkW * 0.3} ${top + 10} C${cx + dir * width * 0.12} ${top - 6} ${cx + dir * width * 0.26} ${by + 20} ${bx} ${by}` });
-    list.forEach((br, i) => {
-      const t = (i + 1) / (list.length + 1);
-      const sx = cx + dir * (width * 0.08 + t * width * 0.26), sy = top + 4 - t * (top - by) * 0.9;
-      const len = (br.locked ? 34 : 46 + Math.min(br.games || 0, 40) * 0.6) * (0.9 + rnd() * 0.2);
-      const ang = -Math.PI / 2 + dir * (0.35 + t * 0.6 + rnd() * 0.15);
-      const ex = sx + Math.cos(ang) * len, ey = sy + Math.sin(ang) * len;
-      branches.push({ id: br.id, color, name: br.name, locked: br.locked, opensAt: br.opensAt, d: `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${((sx + ex) / 2 + dir * 8).toFixed(1)} ${((sy + ey) / 2).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, labelX: ex, labelY: ey - 10 });
-      br.lines.forEach((l, k) => {
-        const f = (k + 1) / (br.lines.length + 1); const side = k % 2 ? 1 : -1;
-        leaves.push({ lineId: l.id, branchId: br.id, status: l.status, x: +(sx + (ex - sx) * f + side * 7).toFixed(1), y: +(sy + (ey - sy) * f - 5 + side * 3).toFixed(1) });
-      });
-    });
-  }
-  const weeds = tree.weeds.slice(0, 4).map((w, i) => ({ tag: w.tag, x: cx + (i % 2 ? 1 : -1) * (trunkW + 24 + i * 18), y: ground }));
-  const fruit = tree.fruit.slice(0, 5).map((f, i) => { const b = branches[(i * 3) % Math.max(1, branches.length)]; return { gameId: f.gameId, ply: f.ply, x: b ? b.labelX - 10 : cx, y: b ? b.labelY + 22 : top }; });
-  return { width, height, ground, trunk, roots, boughs, branches, leaves, weeds, fruit };
-}
+// Geometry lives in layout.js.
+export { treeLayout } from './layout.js';
