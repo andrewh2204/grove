@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useGroveDevice } from "@/components/grove/device-provider";
 import { GrowthSummary } from "@/components/grove/tree-summary";
 import { KeepTreeSafeCard } from "@/components/grove/keep-tree-safe-card";
@@ -34,7 +34,7 @@ function Index() {
       {treeError && <div className="space-y-3 py-5"><p role="alert" className="break-words text-sm text-rust">Couldn't build your growth summary: {treeError}</p><Button variant="secondary" className="min-h-11" onClick={() => void refresh()}>Try again</Button></div>}
       {tree && <KeepTreeSafeCard />}
       {tree ? <div className="space-y-5 pt-5">
-        <TodayCard tree={tree} step={plan[0]} onStart={setPick} />
+        <TodayCard tree={tree} step={plan[0]} />
         <GroveTree tree={tree} username={player?.chesscom_username ?? "grove"} fruitDetails={fruitDetails} pick={pick} onPick={setPick} />
         <Button variant="ghost" className="min-h-11 w-full justify-between text-muted-foreground" aria-expanded={details} onClick={() => setDetails((d) => !d)}>
           Details<ChevronDown className={details ? "rotate-180" : ""} aria-hidden="true" />
@@ -45,17 +45,20 @@ function Index() {
   );
 }
 
-/** The one next step from todayPlan, with the screen's only bright green button. */
-function TodayCard({ tree, step, onStart }: { tree: TreeSummary; step: TodayStep | undefined; onStart: (p: TreePick) => void }) {
+/** The one next step from todayPlan, with the screen's only bright green button. Start opens it on Train. */
+function TodayCard({ tree, step }: { tree: TreeSummary; step: TodayStep | undefined }) {
+  const navigate = useNavigate();
   const s = step as (TodayStep & { lineId?: string; lineIds?: string[]; tag?: string }) | undefined;
-  const target: TreePick | null = s?.lineId ? { kind: "line", id: s.lineId } : s?.lineIds?.[0] ? { kind: "line", id: s.lineIds[0] } : s?.tag ? { kind: "weed", tag: s.tag } : null;
+  const lineId = s?.lineId ?? s?.lineIds?.[0];
+  const go = lineId ? () => void navigate({ to: "/train", search: { line: lineId } })
+    : s?.tag ? () => void navigate({ to: "/train", search: { weed: s.tag } }) : null;
   const next = tree.nextUnlock ? ` · ${tree.nextUnlock.pointsAway} points to your next branch` : " · every branch is open";
   return <div>
     <div className="rounded-lg bg-card p-5">
       <p className="text-xs text-muted-foreground">Today</p>
       <p className="mt-1 break-words text-lg font-medium">{s?.title ?? "Your tree is resting"}</p>
       <p className="mt-1 text-sm text-muted-foreground">{s?.subtitle ?? "Play a few games and come back to grow."}</p>
-      {target && <Button className="mt-4 min-h-11 w-full" onClick={() => onStart(target)}>Start</Button>}
+      {go && <Button className="mt-4 min-h-11 w-full" onClick={go}>Start</Button>}
     </div>
     <p className="mt-3 text-center text-xs text-muted-foreground">{tree.rings} {tree.rings === 1 ? "ring" : "rings"}{next}</p>
   </div>;

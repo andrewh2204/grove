@@ -1,13 +1,110 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Leaf } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ChevronRight, Leaf } from "lucide-react";
+import { useGroveDevice } from "@/components/grove/device-provider";
 import { EmptyPage } from "@/components/grove/empty-page";
+import { LineDrill } from "@/components/grove/line-drill";
+import { WeedDrill } from "@/components/grove/weed-drill";
+import { Button } from "@/components/ui/button";
 import { grovePageHead } from "@/lib/grove-page-head";
+import { loadGames, loadLeaves, loadWeedsPulled, subscribeDeviceChanges, type GameRecord, type LeafRecord, type WeedPulledRecord } from "@/lib/grove-storage";
+import { paceFrom, trainingLists, weedPositions, type TrainLine } from "@/lib/grove-train";
 
+// ?line=<line id> opens an opening drill, ?weed=<tag> opens weed pulling. No params = the Train list.
 export const Route = createFileRoute("/train")({
   head: () => grovePageHead("Train", "Practice chess openings and strengthen your skills with Grove."),
+  validateSearch: (s: Record<string, unknown>): { line?: string; weed?: string } => ({
+    line: typeof s.line === "string" ? s.line : undefined,
+    weed: typeof s.weed === "string" ? s.weed : undefined,
+  }),
   component: Train,
 });
 
+/** Saved line progress, games and pulled weeds for this player, kept fresh after every save. */
+function useTrainData(playerId: string | undefined) {
+  const [data, setData] = useState<{ leaves: LeafRecord[]; games: GameRecord[]; pulled: WeedPulledRecord[] } | null>(null);
+  const load = useCallback(async () => {
+    if (!playerId) return;
+    const [leaves, games, pulled] = await Promise.all([loadLeaves(playerId), loadGames(playerId), loadWeedsPulled(playerId)]);
+    setData({ leaves, games, pulled });
+  }, [playerId]);
+  useEffect(() => { void load(); return subscribeDeviceChanges(() => { void load(); }); }, [load]);
+  return data;
+}
+
 function Train() {
-  return <EmptyPage title="Train" subtitle="A little practice. Stronger roots." empty="No training yet." icon={Leaf} />;
+  const { line: lineId, weed: weedTag } = Route.useSearch();
+  const navigate = useNavigate();
+  const { player, tree } = useGroveDevice();
+  const data = useTrainData(player?.player_id);
+  const progress = useMemo(() => Object.fromEntries((data?.leaves ?? []).map((l) => [l.line_id, l.progress])), [data]);
+  const pace = useMemo(() => paceFrom(data?.leaves ?? []), [data]);
+  const back = () => void navigate({ to: "/train", search: {} });
+
+  if (!tree || !player || !data) return <EmptyPage title="Train" subtitle="A little practice. Stronger roots." empty={tree ? "Getting your lines ready..." : "Your lines appear once your games are read."} icon={Leaf} />;
+
+  // ---- An opening drill ----
+  if (lineId) {
+    const line = (tree.lines as Record<string, any>)[lineId];
+    if (!line?.moves?.length) return <Missing what="That line isn't on your tree." onBack={back} />;
+    return <section className="pt-5"><LineDrill key={lineId} line={line} playerId={player.player_id} progress={progress[lineId] ?? null} allProgress={progress} pace={pace} onExit={back} /></section>;
+  }
+
+  // ---- Pulling a weed ----
+  if (weedTag) {
+    const weed = tree.weeds.find((w) => w.tag === weedTag) as (typeof tree.weeds[number] & { examples?: { id: string; ply: number }[] }) | undefined;
+    if (!weed) return <Missing what="That weed is already gone." onBack={back} />;
+    const positions = weedPositions(weed.examples ?? [], data.games, player.chesscom_username ?? "", data.pulled);
+    return <section className="pt-5"><WeedDrill key={weedTag} weed={weed} positions={positions} playerId={player.player_id} onExit={back} /></section>;
+  }
+
+  // ---- The Train list ----
+  const lists = trainingLists(tree, progress);
+  const first = lists.refresh[0] ?? lists.grow[0]?.lines[0];
+  const open = (id: string) => void navigate({ to: "/train", search: { line: id } });
+  const weeds = tree.weeds.slice(0, 3);
+  return <section className="pb-6">
+    <div className="border-b border-border pb-7 pt-5">
+      <h1 className="text-[32px] font-medium leading-tight">Train</h1>
+      <p className="mt-2 text-sm text-muted-foreground">A little practice. Stronger roots.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Pace: {pace === "fast" ? "quick (2 clean runs grow a leaf)" : pace === "gentle" ? "gentle (shorter pieces, earlier hints)" : "steady (3 clean runs grow a leaf)"}</p>
+    </div>
+    {first && <div className="mt-5 rounded-lg bg-card p-5">
+      <p className="text-xs text-muted-foreground">Up next</p>
+      <p className="mt-1 break-words text-lg font-medium">{first.name}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{first.known ? "You already play this. One clean run confirms it." : first.status === "dry" ? "A grown leaf due for a quick review." : `A bud on ${first.branch}. Learn it move by move.`}</p>
+      <Button className="mt-4 min-h-11 w-full" onClick={() => open(first.id)}>Start</Button>
+    </div>}
+    {lists.refresh.length > 0 && <Group title="Keep fresh" sub="Dry leaves and lines you already know">{lists.refresh.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
+    {lists.grow.map((g) => <Group key={g.branch} title={g.branch} sub="Buds ready to learn">{g.lines.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>)}
+    {weeds.length > 0 && <Group title="Pull weeds" sub="Mistakes that keep coming back in your games">
+      {weeds.map((w) => <button key={w.tag} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0" onClick={() => void navigate({ to: "/train", search: { weed: w.tag } })}>
+        <span><span className="block text-sm">{w.name}</span><span className="block text-xs text-rust">{w.count} times in your games</span></span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>)}
+    </Group>}
+    {lists.grown.length > 0 && <Group title="Grown leaves" sub="Mastered lines, resting until their next review">{lists.grown.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
+    {lists.waiting > 0 && <p className="mt-6 text-xs text-muted-foreground">{lists.waiting} more {lists.waiting === 1 ? "line opens" : "lines open"} as you grow the ones before them.</p>}
+  </section>;
+}
+
+function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return <div className="mt-7">
+    <h2 className="break-words text-base font-medium">{title}</h2>
+    <p className="text-xs text-muted-foreground">{sub}</p>
+    <div className="mt-2">{children}</div>
+  </div>;
+}
+
+function Row({ l, onOpen }: { l: TrainLine; onOpen: (id: string) => void }) {
+  const label = l.known ? "Known · confirm it" : l.status === "dry" ? "Due for review" : l.status === "leaf" ? (l.due ? `Next review ${new Date(l.due).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Grown") : l.clean ? `${l.clean} clean run${l.clean > 1 ? "s" : ""} so far` : "Not started";
+  const tone = l.status === "dry" ? "text-dry-leaf" : l.status === "leaf" ? "text-primary" : "text-muted-foreground";
+  return <button className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0" onClick={() => onOpen(l.id)}>
+    <span className="min-w-0"><span className="block break-words text-sm">{l.name}</span><span className={`block text-xs ${tone}`}>{label}</span></span>
+    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+  </button>;
+}
+
+function Missing({ what, onBack }: { what: string; onBack: () => void }) {
+  return <section className="space-y-4 pt-8"><p className="text-sm text-muted-foreground">{what}</p><Button variant="secondary" className="min-h-11" onClick={onBack}>Back to Train</Button></section>;
 }
