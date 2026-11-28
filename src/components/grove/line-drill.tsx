@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { checkMove, expectedMove, fenAt, hintAfter, hintFor, isMyTurn, lineChunks, masteryTarget } from "@/lib/grove";
 import { recordLineRun } from "@/lib/grove-drill";
 import { saveLeaf } from "@/lib/grove-storage";
@@ -12,9 +13,61 @@ type Line = { id: string; c: "w" | "b"; name: string; moves: string[]; notes?: s
  * the player finds their own moves, with hints after wrong tries. A finished run is
  * saved as leaf progress (which grows the tree).
  */
-export function LineDrill({ line, playerId, progress, allProgress, pace, onExit }: {
+export function LineDrill(props: {
   line: Line; playerId: string; progress: any; allProgress: Record<string, any>;
   pace: "fast" | "steady" | "gentle"; onExit: () => void;
+}) {
+  // New lines open on Study (step through every move with its reason); grown ones go straight to practice.
+  const [mode, setMode] = useState<"study" | "practice">(props.progress?.mastered ? "practice" : "study");
+  if (mode === "study") return <LineStudy line={props.line} onPractice={() => setMode("practice")} onExit={props.onExit} />;
+  return <LinePractice {...props} onStudy={() => setMode("study")} />;
+}
+
+/** Look through the whole line before trying it: board, move list, and why each move is played. */
+function LineStudy({ line, onPractice, onExit }: { line: Line; onPractice: () => void; onExit: () => void }) {
+  const [ply, setPly] = useState(0); // moves shown so far
+  const n = line.moves.length;
+  const last = ply > 0 ? expectedMove(line, ply - 1) : null;
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => { (listRef.current?.querySelector(`[data-ply="${ply - 1}"]`) as HTMLElement | null)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }, [ply]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") setPly((p) => Math.max(0, p - 1)); if (e.key === "ArrowRight") setPly((p) => Math.min(n, p + 1)); };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [n]);
+  const note = ply > 0 ? line.notes?.[ply - 1] : line.idea;
+  return <div className="space-y-4">
+    <div>
+      <p className="text-xs text-muted-foreground">Study · {line.c === "w" ? "you play White" : "you play Black"}</p>
+      <h2 className="mt-1 break-words text-xl font-medium">{line.name}</h2>
+    </div>
+    <Board fen={fenAt(line, ply)} orientation={line.c} lastMove={last ? { from: last.from, to: last.to } : null} label={`Study board, after ${ply} moves`} />
+    {/* every move, tap one to jump there; your moves are brighter */}
+    <ol ref={listRef} className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Moves in this line">
+      {line.moves.map((m, i) => <li key={i} data-ply={i} className="shrink-0">
+        <button className={`min-h-10 rounded-md px-2.5 text-sm ${i === ply - 1 ? "bg-moss text-background" : isMyTurn(line, i) ? "text-foreground" : "text-muted-foreground"}`} onClick={() => setPly(i + 1)}>
+          {i % 2 === 0 ? `${i / 2 + 1}. ` : ""}{m}
+        </button>
+      </li>)}
+    </ol>
+    <div className="flex items-center gap-2">
+      <Button variant="secondary" size="icon" className="size-11" aria-label="Previous move" onClick={() => setPly(Math.max(0, ply - 1))} disabled={ply === 0}><ChevronLeft /></Button>
+      <input type="range" min={0} max={n} value={ply} onChange={(e) => setPly(+e.target.value)} className="h-11 flex-1 accent-[var(--moss)]" aria-label="Move slider" />
+      <Button variant="secondary" size="icon" className="size-11" aria-label="Next move" onClick={() => setPly(Math.min(n, ply + 1))} disabled={ply === n}><ChevronRight /></Button>
+    </div>
+    <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
+      {ply > 0 && <p className="text-xs text-muted-foreground">{isMyTurn(line, ply - 1) ? "Your move" : "Their reply"} · {Math.ceil(ply / 2)}{(ply - 1) % 2 === 0 ? "." : "..."} {last?.san}</p>}
+      <p className="mt-1 text-sm leading-relaxed">{note || (ply === 0 ? "Step through the moves, then practice." : "")}</p>
+    </div>
+    <div className="flex gap-3">
+      <Button variant="secondary" className="min-h-11 flex-1" onClick={onExit}>Back</Button>
+      <Button className="min-h-11 flex-1" onClick={onPractice}>Practice it</Button>
+    </div>
+  </div>;
+}
+
+function LinePractice({ line, playerId, progress, allProgress, pace, onExit, onStudy }: {
+  line: Line; playerId: string; progress: any; allProgress: Record<string, any>;
+  pace: "fast" | "steady" | "gentle"; onExit: () => void; onStudy: () => void;
 }) {
   const chunks = useMemo(() => lineChunks(line, pace), [line, pace]);
   const [chunk, setChunk] = useState(0);
@@ -108,6 +161,7 @@ export function LineDrill({ line, playerId, progress, allProgress, pace, onExit 
     </div>
     <div className="flex gap-3">
       <Button variant="secondary" className="min-h-11 flex-1" onClick={onExit}>Back</Button>
+      {!result && !saveError && <Button variant="secondary" className="min-h-11 flex-1" onClick={onStudy}>See the moves</Button>}
       {(result || saveError) && <Button className="min-h-11 flex-1" onClick={again}>Run it again</Button>}
     </div>
   </div>;
