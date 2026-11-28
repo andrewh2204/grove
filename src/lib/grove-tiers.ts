@@ -56,6 +56,8 @@ export interface Spot {
   /** Where Start goes; null when there's nothing to start. */
   action: { to: "/train" | "/games"; search: Record<string, string | number> } | null;
   startLabel: string;
+  /** Part of today's recommended plan. */
+  today?: boolean;
   /** Position on the tier picture (fractions), or null if this tier has no free slot for it. */
   at: [number, number] | null;
 }
@@ -78,12 +80,13 @@ export function treeSpots(tree: TreeSummary, tier: Tier, today: { lineIds?: stri
       const info = (tree.lines as Record<string, any>)[l.id];
       const sub = kind === "known" ? "You already play this · confirm it" : kind === "dry" ? "Grown leaf · due for review" : kind === "leaf" ? "Grown leaf" : "Bud · ready to learn";
       const rank = todayLines.has(l.id) ? 0 : kind === "dry" || kind === "known" ? 1 : kind === "bud" ? 2 : 4;
-      lines.push({ key: `line:${l.id}`, kind, title: l.name, subtitle: `${sub} · ${color === "w" ? "White" : "Black"}`, description: info?.idea ?? `A line on your ${br.name} branch.`,
+      lines.push({ today: todayLines.has(l.id), key: `line:${l.id}`, kind, title: l.name, subtitle: `${sub} · ${color === "w" ? "White" : "Black"}`, description: info?.idea ?? `A line on your ${br.name} branch.`,
         action: { to: "/train", search: { line: l.id } }, startLabel: kind === "bud" ? "Learn it" : "Practice", at: null, color, rank });
     }
   }
   lines.sort((a, b) => a.rank - b.rank);
-  const weeds: Spot[] = tree.weeds.slice(0, 4).map((w) => ({ key: `weed:${w.tag}`, kind: "weed", title: w.name, subtitle: `Weed · ${w.count} times in your games`, description: w.tip,
+  const todayTags = new Set(today.map((s) => s.tag).filter(Boolean));
+  const weeds: Spot[] = tree.weeds.slice(0, 4).map((w) => ({ today: todayTags.has(w.tag), key: `weed:${w.tag}`, kind: "weed", title: w.name, subtitle: `Weed · ${w.count} times in your games`, description: w.tip,
     action: { to: "/train", search: { weed: w.tag } }, startLabel: "Pull it", at: null }));
   const roots: Spot[] = tree.roots.map((r) => {
     const tag = (ROOT_TAGS[r.key] ?? []).find((t) => tree.weeds.some((w) => w.tag === t));
@@ -108,6 +111,9 @@ export function treeSpots(tree: TreeSummary, tier: Tier, today: { lineIds?: stri
   roots.forEach((r, i) => { const p = tier.root[i]; if (p) r.at = [p[0]!, p[1]!]; });
   weeds.forEach((w, i) => { const p = tier.root[4 + i]; if (p) w.at = [p[0]!, p[1]!]; });
 
-  spots.push(...lines.filter((l) => l.rank <= 1), ...weeds, ...lines.filter((l) => l.rank === 2), ...roots, ...fruit, ...lines.filter((l) => l.rank > 2));
+  const ordered = [...lines.filter((l) => l.rank <= 1), ...weeds, ...lines.filter((l) => l.rank === 2), ...roots, ...fruit, ...lines.filter((l) => l.rank > 2)];
+  // Today's recommended steps lead the list, in the plan's order.
+  const order = (sp: Spot) => sp.today ? today.findIndex((t) => (sp.key === `weed:${t.tag}`) || [...(t.lineIds ?? []), ...(t.lineId ? [t.lineId] : [])].some((id) => sp.key === `line:${id}`)) : 99;
+  spots.push(...ordered.map((sp, i) => ({ sp, i })).sort((a, b) => order(a.sp) - order(b.sp) || a.i - b.i).map((x) => x.sp));
   return spots.map(({ ...s }) => { const { color: _c, rank: _r, ...rest } = s as any; return rest as Spot; });
 }
