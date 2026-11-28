@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Chess } from "chess.js";
 import { explainMove, getEngine, judgeMove } from "@/lib/grove";
 import { saveWeedPulled } from "@/lib/grove-storage";
-import type { WeedPosition } from "@/lib/grove-train";
+import { describeRefutation, type WeedPosition } from "@/lib/grove-train";
 import { Board, type BoardMark } from "@/components/grove/board";
 import { Button } from "@/components/ui/button";
 
@@ -39,6 +39,9 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
 
   const best = pos.best ? sanOf(pos.fen, pos.best) : "";
   const why = pos.best ? explainMove(pos.fen, pos.best) : "";
+  // What actually went wrong in the game: the opponent's punishing line after the move you played.
+  const gameRefute = describeRefutation(pos.after, pos.refute);
+  const lostMark: BoardMark[] = gameRefute && state === "think" && !marks.length ? [{ square: gameRefute.square, tone: "bad" }] : [];
 
   async function finish(solved: boolean) {
     try { await saveWeedPulled({ player_id: playerId, game_id: pos!.gameId, ply: pos!.ply, solved, at: new Date().toISOString() }); } catch { /* progress still shows; it saves next time */ }
@@ -54,11 +57,15 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
     setState("checking"); setText("Checking your move...");
     let good = uci === pos!.best || (!!pos!.best && uci === pos!.best.slice(0, 4));
     let verdict = "";
+    let lost: string | null = null;
     if (!good) {
       try {
         const j = await judgeMove(pos!.fen, uci, (fen) => getEngine().evaluate(fen));
         good = j.cls === "best" || j.cls === "good";
-        verdict = j.tags.includes("hung") ? "That leaves a piece hanging." : j.tags.includes("pawn") ? "That drops a pawn." : j.tags.includes("allowedMate") ? "That allows checkmate." : "That still lets it slip.";
+        // Say exactly what goes wrong after their move, not just a label.
+        const r = describeRefutation(after, j.after?.pv);
+        if (r) { verdict = `${j.san} doesn't fix it. ${r.text}`; lost = r.square; }
+        else verdict = j.tags.includes("allowedMate") ? `${j.san} allows a mating attack.` : `${j.san} still lets the position slip.`;
       } catch { verdict = "Couldn't check that move. Try again."; }
     }
     if (good) {
@@ -70,12 +77,13 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
     const n = tries + 1; setTries(n);
     if (n >= 2) {
       setState("shown"); setShownFen(null);
-      setMarks(pos!.best ? [{ square: pos!.best.slice(0, 2), tone: "hint" }, { square: pos!.best.slice(2, 4), tone: "hint" }] : []);
-      setText(`${verdict} The move was ${best}.${why ? ` ${why}` : ""}`);
+      // Green boxes: the better move, from and to.
+      setMarks(pos!.best ? [{ square: pos!.best.slice(0, 2), tone: "good" }, { square: pos!.best.slice(2, 4), tone: "good" }] : []);
+      setText(`${verdict} A better move was ${best} (green squares).${why ? ` ${why}` : ""}`);
       void finish(false);
     } else {
-      setState("think"); setShownFen(null); setMarks([{ square: to, tone: "bad" }]);
-      setText(`${verdict} Look again: ${weed.tip}`);
+      setState("think"); setShownFen(null); setMarks(lost ? [{ square: lost, tone: "bad" }] : [{ square: to, tone: "bad" }]);
+      setText(`${verdict} Try again.`);
     }
   }
 
@@ -85,11 +93,11 @@ export function WeedDrill({ weed, positions, playerId, onExit }: {
     <div>
       <p className="text-xs text-muted-foreground">Treat a disease · position {i + 1} of {positions.length}</p>
       <h2 className="mt-1 break-words text-xl font-medium">{weed.name}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">vs {pos.opponent}{pos.date ? ` · ${pos.date}` : ""} · move {pos.moveNumber}. You played {pos.played} here.</p>
+      <p className="mt-1 text-xs text-muted-foreground">vs {pos.opponent}{pos.date ? ` · ${pos.date}` : ""} · move {pos.moveNumber}</p>
     </div>
-    <Board fen={shownFen ?? pos.fen} orientation={pos.color} movable={state === "think" ? pos.color : null} onMove={(f, t, p) => void onMove(f, t, p)} marks={marks} label="Disease position" />
+    <Board fen={shownFen ?? pos.fen} orientation={pos.color} movable={state === "think" ? pos.color : null} onMove={(f, t, p) => void onMove(f, t, p)} marks={[...lostMark, ...marks]} label="Disease position" />
     <div className="min-h-20 rounded-lg bg-card p-4" aria-live="polite">
-      <p className={`text-sm leading-relaxed ${state === "solved" ? "text-primary" : state === "shown" ? "text-gold" : ""}`}>{text || `Find a better move than ${pos.played}.`}</p>
+      <p className={`text-sm leading-relaxed ${state === "solved" ? "text-primary" : state === "shown" ? "text-gold" : ""}`}>{text || <>In the game you played <b>{pos.played}</b>. {gameRefute ? gameRefute.text : "It cost you."} Find a move that keeps everything safe.</>}</p>
     </div>
     <div className="flex gap-3">
       <Button variant="secondary" className="min-h-11 flex-1" onClick={onExit}>Back</Button>
