@@ -9,4 +9,5 @@
 - [x] Step 3: verify onboarding, real import, duplicate handling, reload persistence, anonymous event access, and phone layout.
 - [x] Step 4: resumable, newest-first sequential browser analysis with per-game saves and shared progress details.
 - [x] Step 4: recomputed text tree summary and one-time starting snapshot, reacting to games and leaves.
-- [x] Step 4: test queue rules, real worker analysis, reload/resume, storage updates, and 375px navigation.
+- [x] Step 4: test queue rules, real worker analysis, reload/resume, storage updates, and 375px navigation.- [x] Step 4b: optional cloud saving (Google + email link), per-player cloud tables, merge on sign-in, background push with retry, save card, Me status, restore link, persistent storage.
+- [x] Apply uploaded grove-logic-update.zip to the chess logic folder unchanged.

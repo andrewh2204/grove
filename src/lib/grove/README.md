@@ -67,6 +67,18 @@ Licence: GPLv3 (Grove includes Stockfish). Credits: Stockfish, stockfish.js by n
 - A locked branch (`locked: true`) is the next level, drawn faint with "Opens at {opensAt}".
 - Nothing ever re-locks: `unlockRating` uses the best rating of the last 30 days.
 
+## Difficulty and pacing (keep it challenging, never over their head)
+Two different numbers, on purpose:
+- `tree.rating` (unlocks) = the best **10-game median** rating the player has ever held in their main time control. A slump never re-locks anything, and one lucky game doesn't unlock content early.
+- `tree.level` (difficulty) = the **median of the last 20 games**. Use it for the bot and for what to suggest. `tree.latest` is the newest rating, `tree.accuracy` the average Grove accuracy of the last 20 analysed games (show both on the Me tab as "Grove level").
+
+`tree.pace` is 'fast' | 'steady' | 'gentle', from the player's last 30 drill runs (aim: about 70–85% clean):
+- Pass it to `recordRun(progress, errors, Date.now(), tree.pace)`: 'fast' masters a line in 2 clean runs instead of 3.
+- `hintAfter(tree.pace)` = wrong tries before the idea hint shows (1 when 'gentle', else 2).
+- `lineChunks(line, tree.pace)` = for 'gentle', learn long lines in growing chunks of 6 plies (replay earlier moves automatically).
+- When 'fast', offer one stretch line from the next level as a "challenge bud" (clearly labelled, optional).
+- Bot: `nearestBotLevel(adaptBotLevel(tree.level, lastThreeResultsVsBot))`, so it moves up 100 after 3 straight wins and down 100 after 3 straight losses.
+
 ## Weed positions (pulling a weed)
 An example `{ id, ply }` points to a game and the ply of the player's mistake. Show the position **before** the mistake
 (`game.moves[ply].before`) and ask for a better move. The engine's answer is `game.analysis.moves[ply].best` (UCI).

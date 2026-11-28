@@ -3,7 +3,7 @@
 import { Chess } from 'chess.js';
 import { LEVELS, ALL_LINES } from './openings.js';
 import { buildReport, TAGS, myElo, explainMove } from './analysis.js';
-import { newProgress, lineStatus, knownProgress } from './drills.js';
+import { newProgress, lineStatus, knownProgress, learningPace } from './drills.js';
 
 const DAY = 864e5;
 const gameTime = (g) => Date.parse(`${(g.date || '').replace(/\./g, '-')}T${g.time || '00:00:00'}Z`) || 0;
@@ -20,13 +20,30 @@ export function pickUnlockClass(games, now = Date.now()) {
   return n > 0 ? best : 'rapid';
 }
 
-// Best rating in that time control over the last 30 days, so one bad night never blocks a reward.
-export function unlockRating(games, tclass, now = Date.now()) {
-  const mine = games.filter((g) => g.color && g.tclass === tclass && myElo(g));
-  const recent = mine.filter((g) => now - gameTime(g) < 30 * DAY);
-  const pool = recent.length ? recent : mine.sort((a, b) => gameTime(b) - gameTime(a)).slice(0, 1);
-  return pool.length ? Math.max(...pool.map(myElo)) : null;
+const median = (a) => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : Math.round((s[n / 2 - 1] + s[n / 2]) / 2)) : null; };
+
+// How strong the player is right now, and the level they have genuinely reached.
+//  - level: median rating of the last 20 rated games in this time control. Used to pick difficulty
+//    (bot strength, which content to suggest). A median ignores one lucky streak or one bad night.
+//  - unlockRating: the best 10-game median the player has ever held. Used for unlocks, so a slump never
+//    re-locks anything, but a single lucky game doesn't unlock content they're not ready for either.
+//  - accuracy: average Grove accuracy over the last 20 analysed games (shown to the player, used for pacing).
+export function playingStrength(games, tclass) {
+  const mine = games.filter((g) => g.color && g.tclass === tclass && myElo(g)).sort((a, b) => gameTime(a) - gameTime(b));
+  const ratings = mine.map(myElo);
+  const recent = ratings.slice(-20);
+  let sustained = null;
+  for (let i = 0; i < ratings.length; i++) {
+    const w = ratings.slice(Math.max(0, i - 9), i + 1);
+    if (w.length >= Math.min(10, ratings.length)) { const m = median(w); if (sustained === null || m > sustained) sustained = m; }
+  }
+  const analysed = mine.filter((g) => g.analysis && g.analysis.acc !== null && g.analysis.acc !== undefined).slice(-20);
+  const accuracy = analysed.length ? Math.round(analysed.reduce((s, g) => s + g.analysis.acc, 0) / analysed.length * 10) / 10 : null;
+  return { tclass, level: median(recent), latest: ratings.length ? ratings[ratings.length - 1] : null, unlockRating: sustained, accuracy, gamesUsed: recent.length };
 }
+
+// Kept for compatibility: the rating that unlocks branches (sustained best, see playingStrength).
+export function unlockRating(games, tclass) { return playingStrength(games, tclass).unlockRating; }
 
 export function unlockedLevels(rating) {
   return LEVELS.map((L, i) => i === 0 || (rating || 0) >= L.lo).reduce((a, ok, i) => (ok ? [...a, i] : a), []);
@@ -135,7 +152,8 @@ const ROOTS = [
 export function buildTree({ games, progress = {}, unlockClass, now = Date.now() }) {
   const mine = games.filter((g) => g.color);
   const tclass = unlockClass || pickUnlockClass(mine, now);
-  const rating = unlockRating(mine, tclass, now);
+  const strength = playingStrength(mine, tclass);
+  const rating = strength.unlockRating;
   const open = unlockedLevels(rating);
   const nextLevel = LEVELS.find((L, i) => !open.includes(i));
   const lines = {}; const branches = { w: [], b: [] };
@@ -184,7 +202,8 @@ export function buildTree({ games, progress = {}, unlockClass, now = Date.now() 
   fruit.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   return {
-    tclass, rating, rings: rating ? Math.floor(rating / 100) : 0,
+    tclass, rating, level: strength.level, latest: strength.latest, accuracy: strength.accuracy, pace: learningPace(progress),
+    rings: rating ? Math.floor(rating / 100) : 0,
     unlockedLevels: open, nextUnlock: nextLevel ? { at: nextLevel.lo, pointsAway: Math.max(0, nextLevel.lo - (rating || 0)) } : null,
     branches, lines, roots, weeds, fruit, gamesAnalyzed: report.n,
   };

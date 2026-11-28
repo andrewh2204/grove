@@ -26,7 +26,7 @@ export function fenAt(line: any, ply: number): string;
 export function expectedMove(line: any, ply: number): { san: string; from: string; to: string; uci: string };
 export function checkMove(line: any, ply: number, from: string, to: string, promotion?: string): any;
 export function hintFor(line: any, ply: number, wrongCount: number): { level: number; text: string; highlight: string[] };
-export function recordRun(progress: any, errors: number, now?: number): { progress: any; justMastered: boolean; message: string };
+export function recordRun(progress: any, errors: number, now?: number, pace?: string): { progress: any; justMastered: boolean; message: string };
 export function pickUnlockClass(games: any[], now?: number): string;
 export function unlockRating(games: any[], tclass: string, now?: number): number | null;
 export function unlockedLevels(rating: number | null): number[];
@@ -51,3 +51,9 @@ export function isSacrifice(fenBefore: string, fenAfter: string, pvAfter: string
 export function brilliantCandidates(game: any, moves: any[]): number[];
 export function brilliantCheck(game: any, move: any, ply: number, e: any): boolean;
 export function gameAt(line: any, ply: number): any;
+export function playingStrength(games: any[], tclass: string): { tclass: string; level: number | null; latest: number | null; unlockRating: number | null; accuracy: number | null; gamesUsed: number };
+export function learningPace(progressMap?: Record<string, any>, now?: number): 'fast' | 'steady' | 'gentle';
+export function masteryTarget(pace: string): number;
+export function hintAfter(pace: string): number;
+export function lineChunks(line: any, pace: string): { from: number; to: number }[];
+export function adaptBotLevel(baseLevel: number | null, results?: ('win' | 'loss' | 'draw')[]): number;

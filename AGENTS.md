@@ -50,7 +50,8 @@ Grove: free, mobile-first, open-source (GPLv3) chess trainer. Players enter a Ch
 
 ## Integration architecture
 - For the device-only phase, keep player, game, leaf, and weed records behind load/save functions in one native IndexedDB module; this avoids new dependencies and lets optional Cloud backup reuse the same record shapes later.
-- Cloud stores only identity-free, insert-only event counts in this phase; no player tables or authentication are created, so starting Grove remains account-free.
+- Cloud saving is optional (Google or email magic link, never passwords); player tables use RLS on auth.uid(), and signed-out play stays device-only so starting Grove remains account-free.
+- Device writes enqueue an IndexedDB outbox in the same transaction; a single cloud provider pulls/merges on sign-in (merge rules in grove-merge.ts, never downgrading) and pushes the outbox in batches with backoff, so offline progress is never lost.
 - Public import functions validate usernames and rebuild allowlisted Chess.com monthly URLs, making every request sequential with bounded retries; this preserves the API's read-only contract without accepting arbitrary destinations.
 - Read the optional GROVE_CONTACT value inside import handlers and fall back to the app request origin; this lets contact configuration change without embedding credentials or an unpublished domain.
 - Keep PGN-to-storage mapping outside the protected chess module and report unsupported variants in the import summary; this preserves the supplied parser without silently treating Chess960 as standard chess.

@@ -45,9 +45,11 @@ export function hintFor(line, ply, wrongCount) {
 
 // Record a finished run. errors = number of moves that needed more than one try.
 // Returns { progress, justMastered, message }.
-export function recordRun(prev, errors, now = Date.now()) {
+export function recordRun(prev, errors, now = Date.now(), pace = 'steady') {
   const p = { ...(prev || newProgress()) };
   p.runs++; p.lastRun = now;
+  p.history = [...(p.history || []), { t: now, errors }].slice(-10);
+  const target = masteryTarget(pace);
   const clean = errors === 0;
   let justMastered = false, message;
   if (p.known && !p.confirmed) {
@@ -61,8 +63,8 @@ export function recordRun(prev, errors, now = Date.now()) {
     message = clean ? `Still solid. Next review in ${REVIEW_DAYS[p.stage]} day${REVIEW_DAYS[p.stage] > 1 ? 's' : ''}.` : 'A slip or two. This one comes back tomorrow.';
   } else {
     p.clean = clean ? p.clean + 1 : 0;
-    if (p.clean >= CLEAN_TO_MASTER) { p.mastered = true; p.stage = 0; p.due = now + DAY; justMastered = true; message = 'Mastered! A new leaf has grown.'; }
-    else message = clean ? `Clean run ${p.clean} of ${CLEAN_TO_MASTER}.` : `Clean runs reset. ${CLEAN_TO_MASTER} clean in a row grows the leaf.`;
+    if (p.clean >= target) { p.mastered = true; p.stage = 0; p.due = now + DAY; justMastered = true; message = 'Mastered! A new leaf has grown.'; }
+    else message = clean ? `Clean run ${p.clean} of ${target}.` : `Clean runs reset. ${target} clean in a row grows the leaf.`;
   }
   return { progress: p, justMastered, message };
 }
@@ -70,4 +72,43 @@ export function recordRun(prev, errors, now = Date.now()) {
 // A line the player already plays correctly in their games: starts as a grown leaf; one clean run confirms it.
 export function knownProgress(now = Date.now()) {
   return { ...newProgress(), known: true, confirmed: false, mastered: true, due: now + DAY };
+}
+
+/* ---------- Pacing: keep it challenging, never over their head ---------- */
+// The aim is the "sweet spot": the player succeeds most of the time (about 70-85% clean runs) but not always.
+// learningPace looks at the last 30 drill runs across all lines:
+//   'fast'   (85%+ clean):  2 clean runs master a line, and one stretch line from the next level appears
+//   'steady' (50-85% clean): the normal 3 clean runs
+//   'gentle' (under 50% clean or a fresh start after a long break): lines are split into shorter chunks,
+//            hints come after the first wrong try, and reviews come back sooner
+export function learningPace(progressMap = {}, now = Date.now()) {
+  const runs = [];
+  for (const id in progressMap) for (const r of (progressMap[id] && progressMap[id].history) || []) runs.push(r);
+  runs.sort((a, b) => b.t - a.t);
+  const recent = runs.slice(0, 30);
+  if (recent.length < 6) return 'steady';
+  if (now - recent[0].t > 21 * DAY) return 'gentle';
+  const clean = recent.filter((r) => r.errors === 0).length / recent.length;
+  return clean >= 0.85 ? 'fast' : clean < 0.5 ? 'gentle' : 'steady';
+}
+export function masteryTarget(pace) { return pace === 'fast' ? 2 : CLEAN_TO_MASTER; }
+export function hintAfter(pace) { return pace === 'gentle' ? 1 : 2; } // wrong tries before the idea hint appears
+
+// For 'gentle' pace: split a long line into chunks the player learns one at a time (each chunk replays the
+// moves before it automatically). Returns [{ from, to }] ply ranges; the last chunk ends at the line's end.
+export function lineChunks(line, pace) {
+  const n = line.moves.length;
+  if (pace !== 'gentle' || n <= 8) return [{ from: 0, to: n }];
+  const out = []; for (let a = 0; a < n; a += 6) out.push({ from: 0, to: Math.min(n, a + 6) });
+  return out;
+}
+
+// Bot strength for "Grow from here": starts at the player's level and adapts to recent results
+// so most games are winnable with effort. results: newest-last array of 'win' | 'loss' | 'draw'.
+export function adaptBotLevel(baseLevel, results = []) {
+  const last = results.slice(-3);
+  let adj = 0;
+  if (last.length === 3 && last.every((r) => r === 'win')) adj = 100;
+  else if (last.length === 3 && last.every((r) => r === 'loss')) adj = -100;
+  return Math.max(200, (baseLevel || 350) + adj);
 }
