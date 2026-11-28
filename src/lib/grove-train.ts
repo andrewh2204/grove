@@ -148,23 +148,31 @@ const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /**
  * Explains in plain words how the opponent punishes a move: plays the engine's best line from the
- * position after it (up to 4 moves) and reports the first piece of the player's that gets taken.
- * Returns null when nothing is won quickly (then the problem is quieter than a hung piece).
+ * position after it (up to 6 half-moves), counting material, and stops where the player is furthest
+ * behind. Trades that come out even are not called losses. Returns null when nothing is lost quickly.
  */
 export function describeRefutation(fenAfter: string, pv: string[] | undefined): { text: string; square: string } | null {
   if (!pv?.length) return null;
   let g: Chess; try { g = new Chess(fenAfter); } catch { return null; }
-  const them = g.turn(); const sans: string[] = [];
-  for (let i = 0; i < Math.min(pv.length, 4); i++) {
+  const them = g.turn(); const side = them === "w" ? "White" : "Black";
+  const sans: string[] = []; const taken: { piece: string; sq: string; at: number }[] = [];
+  let net = 0, regained = 0;
+  for (let i = 0; i < Math.min(pv.length, 6); i++) {
     const u = pv[i]!; let m;
-    try { m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); } catch { return null; }
+    try { m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); } catch { break; }
     sans.push((m.color === "b" ? "…" : "") + m.san);
-    if (m.color === them && m.captured && VALUE[m.captured]! >= 1) {
-      const side = them === "w" ? "White" : "Black";
-      const lead = sans.length > 1 ? `${sans[0]}, and after ${sans.slice(1, -1).join(" ")} plays ${sans[sans.length - 1]}` : sans[0];
-      return { text: `${side} answers ${lead}, taking your ${PIECE[m.captured]} on ${m.to}.`, square: m.to };
+    if (g.isCheckmate()) return { text: `${side} answers ${sans.join(" ")}: checkmate.`, square: m.to };
+    if (m.captured) {
+      const v = VALUE[m.captured]!;
+      if (m.color === them) { net -= v; taken.push({ piece: m.captured, sq: m.to, at: i }); } else { net += v; regained += v; }
     }
-    if (g.isCheckmate()) return { text: `${them === "w" ? "White" : "Black"} answers ${sans.join(" ")}: checkmate.`, square: m.to };
   }
-  return null;
+  // Judge by where the line ends, so an even trade isn't called a loss.
+  if (net > -2 || !taken.length) return null;
+  const last = taken[taken.length - 1]!, biggest = [...taken].sort((a, b) => VALUE[b.piece]! - VALUE[a.piece]!)[0]!;
+  const line = sans.slice(0, last.at + 1).join(" ");
+  const what = regained === 0
+    ? taken.map((t) => `your ${PIECE[t.piece]} on ${t.sq}`).join(" and ")
+    : `${-net} points of material (about ${-net >= 9 ? "a queen" : -net >= 5 ? "a rook" : -net >= 3 ? "a knight or bishop" : "a pawn or two"})`;
+  return { text: `${side} answers ${line}, and you lose ${what}.`, square: biggest.sq };
 }
