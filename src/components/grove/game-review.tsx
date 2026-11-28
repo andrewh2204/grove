@@ -15,7 +15,7 @@ const uciSan = (fen: string, uci: string | null | undefined, sanOf: (fen: string
 
 /**
  * Step through one of the player's games with Grove's analysis: what each move was worth,
- * the better idea when a move slipped, and golden fruit for brilliant moves.
+ * the better idea when a move slipped, and stars for brilliant moves.
  * "Grow from here" hands the current position to a level-matched bot.
  */
 export function GameReview({ game, startPly, sanOf, onBack, onGrow }: {
@@ -57,7 +57,7 @@ export function GameReview({ game, startPly, sanOf, onBack, onGrow }: {
     <div className="min-h-24 rounded-lg bg-card p-4" aria-live="polite">
       {!last ? <p className="text-sm text-muted-foreground">Start of the game. Use the arrows to step through.</p> : <>
         <p className="text-sm"><span className="font-medium">{Math.ceil(ply / 2)}{(ply - 1) % 2 === 0 ? "." : "..."} {last.san}</span>
-          {info && <span className={`ml-2 ${brilliant ? "text-gold" : CLS[info.cls]?.tone ?? ""}`}>{brilliant ? "Golden fruit: brilliant!" : CLS[info.cls]?.label}</span>}
+          {info && <span className={`ml-2 ${brilliant ? "text-gold" : CLS[info.cls]?.tone ?? ""}`}>{brilliant ? "Brilliant! A new star in your sky" : CLS[info.cls]?.label}</span>}
           {!mine && <span className="ml-2 text-xs text-muted-foreground">opponent</span>}
         </p>
         {mine && better && <p className="mt-2 text-sm leading-relaxed">Better was <span className="font-medium">{better}</span>. {explainMove(before!, info.best)}</p>}

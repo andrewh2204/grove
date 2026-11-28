@@ -12,7 +12,7 @@ const MARK: Record<Spot["kind"], { fill: string; ring: string; label: string }> 
   known: { fill: "transparent", ring: "#F2C14E", label: "Known line" },
   weed: { fill: "#E07A4F", ring: "#E07A4F", label: "Weed" },
   root: { fill: "transparent", ring: "#E07A4F", label: "Root" },
-  fruit: { fill: "#F2C14E", ring: "#F2C14E", label: "Fruit" },
+  fruit: { fill: "#F2C14E", ring: "#F2C14E", label: "Star" },
 };
 
 type View = { x: number; y: number; s: number };
@@ -149,7 +149,9 @@ export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spo
           className="absolute rounded-full"
           style={{ left: s.at[0] * tier.w, top: s.at[1] * tier.h, width: marker * 1.6, height: marker * 1.6, transform: "translate(-50%, -50%)" }}
           onClick={() => { if (!gesture.current.moved) pick(i); }}>
-          <span className="absolute inset-[22%] rounded-full" style={{ background: MARK[s.kind].fill, border: `${2.5 / view.s}px solid ${MARK[s.kind].ring}`, boxShadow: `0 0 ${12 / view.s}px ${MARK[s.kind].ring}`, opacity: i === sel ? 1 : 0.85 }} />
+          {s.kind === "fruit"
+            ? <span className="absolute inset-[12%]" style={{ background: "#F2C14E", clipPath: "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)", filter: `drop-shadow(0 0 ${8 / view.s}px #F2C14E)` }} />
+            : <span className="absolute inset-[22%] rounded-full" style={{ background: MARK[s.kind].fill, border: `${2.5 / view.s}px solid ${MARK[s.kind].ring}`, boxShadow: `0 0 ${12 / view.s}px ${MARK[s.kind].ring}`, opacity: i === sel ? 1 : 0.85 }} />}
           {i === sel && <span className="absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" style={{ border: `${2 / view.s}px solid ${MARK[s.kind].ring}` }} />}
         </button>)}
       </div>
