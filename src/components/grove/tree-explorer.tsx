@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type WheelEvent as RWheelEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,7 @@ type View = { x: number; y: number; s: number };
  * clickable thing on the tree; scrolling it flies the view to that spot, and tapping a spot on the
  * tree scrolls the strip to its card. Each card has a short description and one Start button.
  */
-export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spots: Spot[]; header: string; onClose: () => void }) {
+export function TreeExplorer({ tier, spots, header, progress, top, onClose }: { tier: Tier; spots: Spot[]; header: string; progress?: number; top?: ReactNode; onClose?: () => void }) {
   const navigate = useNavigate();
   const stage = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -169,11 +169,19 @@ export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spo
   const u = tier.w * (tier.n === 6 ? 0.0075 : 0.012);
   const current = spots[sel];
 
-  return <div className="fixed inset-0 z-[60] flex flex-col bg-[#0B141C]" role="dialog" aria-label="Your tree">
-    <div className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
-      <p className="min-w-0 truncate text-sm text-muted-foreground">{header}</p>
-      <Button variant="ghost" size="icon" className="size-11" aria-label="Close tree" onClick={onClose}><X /></Button>
+  // As the Grow page it fills the screen above the tab bar; as a pop-up it covers everything.
+  const frame = onClose ? "fixed inset-0 z-[60]" : "fixed inset-x-0 top-0 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] z-[5]";
+  return <div className={`${frame} flex flex-col bg-[#0B141C]`} role={onClose ? "dialog" : "region"} aria-label="Your tree">
+    <div className="mx-auto flex w-full max-w-xl shrink-0 items-center justify-between gap-3 px-5 pt-[max(12px,env(safe-area-inset-top))]">
+      <div className="min-w-0 flex-1 py-2">
+        <p className="truncate text-sm">{header}</p>
+        {progress !== undefined && <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Growth to the next tree">
+          <div className="h-full rounded-full bg-[#7FD9C2]" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>}
+      </div>
+      {onClose && <Button variant="ghost" size="icon" className="size-11" aria-label="Close tree" onClick={onClose}><X /></Button>}
     </div>
+    {top}
 
     <div ref={stage} className="relative flex-1 touch-none overflow-hidden" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onWheel={wheel}>
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: tier.w, height: tier.h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, transition: animate ? "transform 450ms cubic-bezier(0.2,0.7,0.2,1)" : "none" }}>
@@ -197,6 +205,7 @@ export function TreeExplorer({ tier, spots, header, onClose }: { tier: Tier; spo
     <div className="shrink-0 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
       <div ref={strip} onScroll={onStripScroll} className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-[11%] pb-1 [scrollbar-width:none]">
         {spots.map((s, i) => <div key={s.key} className={`w-[78%] shrink-0 snap-center rounded-lg border p-4 transition-colors ${i === sel ? "border-moss bg-card" : "border-border bg-card/60"}`} onClick={() => i !== sel && pick(i)}>
+          {s.today && <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-primary">Recommended today</p>}
           <p className="text-xs" style={{ color: MARK[s.kind].ring }}>{s.subtitle}</p>
           <p className="mt-1 break-words font-medium">{s.title}</p>
           {i === sel ? <>
