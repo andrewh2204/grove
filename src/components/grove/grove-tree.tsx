@@ -3,6 +3,7 @@ import { treeLayout } from "@/lib/grove";
 import type { FruitDetail, TreeSummary } from "@/lib/grove-tree-summary";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useNavigate } from "@tanstack/react-router";
 
 /** What the player tapped on the tree. */
 export type TreePick =
@@ -112,6 +113,7 @@ export function GroveTree({ tree, username, fruitDetails, pick, onPick }: {
 
 /** Bottom sheet with plain-word details for whatever was tapped. */
 function TreeSheet({ tree, fruitDetails, pick, onClose }: { tree: TreeSummary; fruitDetails: Record<string, FruitDetail>; pick: TreePick | null; onClose: () => void }) {
+  const navigate = useNavigate();
   const branches = [...tree.branches.w, ...tree.branches.b];
   let title = "", subtitle = "", body: ReactNode = null;
   if (pick?.kind === "branch") {
@@ -122,16 +124,19 @@ function TreeSheet({ tree, fruitDetails, pick, onClose }: { tree: TreeSummary; f
   } else if (pick?.kind === "line") {
     const status = branches.flatMap((b) => b.lines).find((l) => l.id === pick.id);
     const line = tree.lines[pick.id];
+    const lineId = pick.id;
     title = line?.name ?? status?.name ?? "Line"; subtitle = status ? (status.known ? "Known line · ready to confirm" : STATUS[status.status]) : "";
     body = <div className="space-y-4">
       {line?.idea && <p className="text-sm leading-relaxed">{line.idea}</p>}
       {line?.moves && <p className="break-words font-mono text-xs leading-relaxed text-muted-foreground">{line.moves.map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : "") + m).join(" ")}</p>}
-      <Button variant="secondary" disabled className="min-h-11 w-full">Drill · Coming next</Button>
+      {status?.status !== "closed" && <Button className="min-h-11 w-full" onClick={() => { onClose(); void navigate({ to: "/train", search: { line: lineId } }); }}>{status?.status === "bud" ? "Learn this line" : "Practice"}</Button>}
     </div>;
   } else if (pick?.kind === "weed") {
     const w = tree.weeds.find((x) => x.tag === pick.tag);
+    const tag = pick.tag;
     title = w?.name ?? "Weed"; subtitle = `Weed · a mistake that keeps coming back · ${w?.count ?? 0} times`;
-    body = <p className="text-sm leading-relaxed">{w?.tip}</p>;
+    body = <div className="space-y-4"><p className="text-sm leading-relaxed">{w?.tip}</p>
+      <Button className="min-h-11 w-full" onClick={() => { onClose(); void navigate({ to: "/train", search: { weed: tag } }); }}>Pull this weed</Button></div>;
   } else if (pick?.kind === "root") {
     const r = tree.roots.find((x) => x.key === pick.key);
     title = r?.label ?? "Root"; subtitle = "Root · a fundamental skill";
