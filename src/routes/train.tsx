@@ -8,14 +8,17 @@ import { WeedDrill } from "@/components/grove/weed-drill";
 import { Button } from "@/components/ui/button";
 import { grovePageHead } from "@/lib/grove-page-head";
 import { loadGames, loadLeaves, loadWeedsPulled, subscribeDeviceChanges, type GameRecord, type LeafRecord, type WeedPulledRecord } from "@/lib/grove-storage";
-import { paceFrom, trainingLists, weedPositions, type TrainLine } from "@/lib/grove-train";
+import { paceFrom, trainingHistory, trainingLists, weedInfo, weedPositions, type TrainLine } from "@/lib/grove-train";
 
 // ?line=<line id> opens an opening drill, ?weed=<tag> opens weed pulling. No params = the Train list.
 export const Route = createFileRoute("/train")({
   head: () => grovePageHead("Train", "Practice chess openings and strengthen your skills with Grove."),
-  validateSearch: (s: Record<string, unknown>): { line?: string; weed?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { line?: string; weed?: string; game?: string; ply?: number; view?: "history" } => ({
     line: typeof s.line === "string" ? s.line : undefined,
     weed: typeof s.weed === "string" ? s.weed : undefined,
+    game: typeof s.game === "string" ? s.game : undefined,
+    ply: typeof s.ply === "number" ? s.ply : typeof s.ply === "string" && s.ply !== "" ? Number(s.ply) : undefined,
+    view: s.view === "history" ? "history" : undefined,
   }),
   component: Train,
 });
@@ -33,7 +36,7 @@ function useTrainData(playerId: string | undefined) {
 }
 
 function Train() {
-  const { line: lineId, weed: weedTag } = Route.useSearch();
+  const { line: lineId, weed: weedTag, game: gameId, ply: gamePly, view } = Route.useSearch();
   const navigate = useNavigate();
   const { player, tree } = useGroveDevice();
   const data = useTrainData(player?.player_id);
@@ -52,6 +55,11 @@ function Train() {
   }
 
   // ---- Pulling a weed ----
+  if (weedTag && gameId && gamePly !== undefined) {
+    // Revisiting one position from History, even if it was already pulled.
+    const positions = weedPositions([{ id: gameId, ply: gamePly }], data.games, player.chesscom_username ?? "", []);
+    return <section className="pt-5"><WeedDrill key={`${gameId}|${gamePly}`} weed={{ tag: weedTag, ...weedInfo(weedTag) }} positions={positions} playerId={player.player_id} onExit={() => void navigate({ to: "/train", search: { view: "history" } })} /></section>;
+  }
   if (weedTag) {
     const weed = tree.weeds.find((w) => w.tag === weedTag) as (typeof tree.weeds[number] & { examples?: { id: string; ply: number }[] }) | undefined;
     if (!weed) return <Missing what="That weed is already gone." onBack={back} />;
@@ -65,11 +73,19 @@ function Train() {
   const open = (id: string) => void navigate({ to: "/train", search: { line: id } });
   const weeds = tree.weeds.slice(0, 3);
   return <section className="pb-6">
-    <div className="border-b border-border pb-7 pt-5">
+    <div className="border-b border-border pb-5 pt-5">
       <h1 className="text-[32px] font-medium leading-tight">Train</h1>
       <p className="mt-2 text-sm text-muted-foreground">A little practice. Stronger roots.</p>
-      <p className="mt-1 text-xs text-muted-foreground">Pace: {pace === "fast" ? "quick (2 clean runs grow a leaf)" : pace === "gentle" ? "gentle (shorter pieces, earlier hints)" : "steady (3 clean runs grow a leaf)"}</p>
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-card p-1" role="tablist">
+        {(["practice", "history"] as const).map((t) => {
+          const on = (view === "history") === (t === "history");
+          return <button key={t} role="tab" aria-selected={on} className={`min-h-11 rounded-md text-sm ${on ? "bg-background text-foreground" : "text-muted-foreground"}`}
+            onClick={() => void navigate({ to: "/train", search: t === "history" ? { view: "history" } : {} })}>{t === "practice" ? "Practice" : "History"}</button>;
+        })}
+      </div>
     </div>
+    {view === "history" ? <HistoryList items={trainingHistory(data.leaves, data.pulled, data.games, tree.lines as never)} onOpen={(search) => void navigate({ to: "/train", search })} /> : <>
+    <p className="mt-4 text-xs text-muted-foreground">Pace: {pace === "fast" ? "quick (2 clean runs grow a leaf)" : pace === "gentle" ? "gentle (shorter pieces, earlier hints)" : "steady (3 clean runs grow a leaf)"}</p>
     {first && <div className="mt-5 rounded-lg bg-card p-5">
       <p className="text-xs text-muted-foreground">Up next</p>
       <p className="mt-1 break-words text-lg font-medium">{first.name}</p>
@@ -87,7 +103,28 @@ function Train() {
     {lists.grow.length > 3 && <Button variant="ghost" className="mt-3 min-h-11 w-full text-muted-foreground" onClick={() => setAllBranches((v) => !v)}>{allBranches ? "Show fewer branches" : `Show ${lists.grow.length - 3} more branches`}</Button>}
     {lists.grown.length > 0 && <Group title="Grown leaves" sub="Mastered lines, resting until their next review">{lists.grown.map((l) => <Row key={l.id} l={l} onOpen={open} />)}</Group>}
     {lists.waiting > 0 && <p className="mt-6 text-xs text-muted-foreground">{lists.waiting} more {lists.waiting === 1 ? "line opens" : "lines open"} as you grow the ones before them.</p>}
+    </>}
   </section>;
+}
+
+/** Everything practised, newest first, grouped by day. Tap one to do it again. */
+function HistoryList({ items, onOpen }: { items: ReturnType<typeof trainingHistory>; onOpen: (search: ReturnType<typeof trainingHistory>[number]["search"]) => void }) {
+  if (!items.length) return <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Your drills and pulled weeds show up here so you can go over them again.</p>;
+  const days: { day: string; list: typeof items }[] = [];
+  for (const it of items) {
+    const day = new Date(it.at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    const last = days[days.length - 1];
+    if (last?.day === day) last.list.push(it); else days.push({ day, list: [it] });
+  }
+  return <div>{days.map((d) => <div key={d.day} className="mt-6">
+    <h2 className="text-xs text-muted-foreground">{d.day}</h2>
+    {d.list.map((it, i) => <button key={i} disabled={!Object.keys(it.search).length} className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border py-3 text-left last:border-0"
+      onClick={() => onOpen(it.search)}>
+      <span className="min-w-0"><span className="block break-words text-sm">{it.kind === "weed" ? `Weed: ${it.title}` : it.title}</span>
+        <span className={`block text-xs ${it.good ? "text-primary" : "text-muted-foreground"}`}>{it.detail} · {new Date(it.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></span>
+      <span className="shrink-0 text-xs text-muted-foreground">Again</span>
+    </button>)}
+  </div>)}</div>;
 }
 
 function Group({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {

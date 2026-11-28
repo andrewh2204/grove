@@ -5,7 +5,7 @@ import { KeepTreeSafeCard } from "@/components/grove/keep-tree-safe-card";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { GroveTree, type TreePick } from "@/components/grove/grove-tree";
+import { TierTree } from "@/components/grove/tier-tree";
 import type { TodayStep, TreeSummary } from "@/lib/grove-tree-summary";
 import { grovePageHead } from "@/lib/grove-page-head";
 
@@ -13,12 +13,15 @@ import { grovePageHead } from "@/lib/grove-page-head";
 // project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
   head: () => grovePageHead("Grow", "Your personal chess growth in Grove, a free chess training app."),
+  // ?tree=1 opens the full-screen tree, so the phone's back button closes it.
+  validateSearch: (s: Record<string, unknown>): { tree?: number } => ({ tree: s.tree ? 1 : undefined }),
   component: Index,
 });
 
 function Index() {
-  const { games, player, skipped, tree, plan, fruitDetails, treeError, refresh } = useGroveDevice();
-  const [pick, setPick] = useState<TreePick | null>(null);
+  const { games, player, skipped, tree, plan, treeError, refresh } = useGroveDevice();
+  const { tree: treeOpen } = Route.useSearch();
+  const navigate = useNavigate();
   const [details, setDetails] = useState(false);
   return (
     <section className="flex min-h-[calc(100svh-208px)] flex-col">
@@ -35,7 +38,8 @@ function Index() {
       {tree && <KeepTreeSafeCard />}
       {tree ? <div className="space-y-5 pt-5">
         <TodayCard tree={tree} step={plan[0]} />
-        <GroveTree tree={tree} username={player?.chesscom_username ?? "grove"} fruitDetails={fruitDetails} pick={pick} onPick={setPick} />
+        <TierTree tree={tree} plan={plan} playerId={player?.player_id} open={!!treeOpen}
+          onOpen={() => void navigate({ to: "/", search: { tree: 1 } })} onClose={() => void navigate({ to: "/", search: {}, replace: true })} />
         <Button variant="ghost" className="min-h-11 w-full justify-between text-muted-foreground" aria-expanded={details} onClick={() => setDetails((d) => !d)}>
           Details<ChevronDown className={details ? "rotate-180" : ""} aria-hidden="true" />
         </Button>
