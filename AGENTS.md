@@ -49,5 +49,7 @@ Grove: free, mobile-first, open-source (GPLv3) chess trainer. Players enter a Ch
 - Later, not now: Lichess sign-in, tip link, custom domain.
 
 ## Integration architecture
+- Keep the shared header and bottom navigation in the root shell, with a distinct route for each tab, so navigation and page metadata stay consistent.
+- Define theme roles in the global stylesheet and use the shared Button for navigation controls, so styling and touch sizes remain consistent.
 - Import the supplied chess module through `@/lib/grove`; keep its files and the browser worker unchanged so the externally maintained logic stays intact.
 - Keep the supplied install icons as static public files so future app manifests and Apple home-screen links can reference stable paths.
