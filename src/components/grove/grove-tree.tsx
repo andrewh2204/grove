@@ -144,7 +144,7 @@ function TreeSheet({ tree, fruitDetails, pick, onClose }: { tree: TreeSummary; f
   } else if (pick?.kind === "fruit") {
     const f = fruitDetails[pick.key];
     title = "Golden fruit"; subtitle = "A brilliant move you found";
-    body = f ? <div className="space-y-2 text-sm"><p>vs {f.opponent}{f.date ? ` · ${f.date}` : ""}</p><p className="font-mono">{f.moveNumber}{f.color === "w" ? "." : "..."} {f.san}</p><p className="text-xs text-muted-foreground">Game review comes in a later step.</p></div> : null;
+    body = f ? <div className="space-y-2 text-sm"><p>vs {f.opponent}{f.date ? ` · ${f.date}` : ""}</p><p className="font-mono">{f.moveNumber}{f.color === "w" ? "." : "..."} {f.san}</p><Button className="min-h-11 w-full" onClick={() => { onClose(); void navigate({ to: "/games", search: { id: f.gameId, ply: f.ply + 1 } }); }}>See it in the game</Button></div> : null;
   }
   return <Sheet open={!!pick} onOpenChange={(o) => !o && onClose()}>
     <SheetContent side="bottom" className="max-h-[80svh] overflow-y-auto rounded-t-xl">
