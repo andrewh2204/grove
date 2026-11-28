@@ -66,10 +66,10 @@ export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } =
   const rings = Math.max(0, tree.rings || 0), age = Math.min(rings, 12) / 12; // 0 = seedling, 1 = mature
 
   // Trunk: tapered, slightly leaning, flared at the base.
-  const trunkH = H * (0.22 + age * 0.06);
+  const trunkH = H * (0.27 + age * 0.04);
   const forkY = ground - trunkH;
   const lean = (rnd() - 0.5) * W * 0.03;
-  const bw = W * (0.075 + age * 0.03), tw = bw * 0.62;
+  const bw = W * (0.055 + age * 0.03), tw = bw * 0.6;
   const fx = cx + lean;
   const trunkD = [
     `M${f1(cx - bw * 0.95)} ${f1(ground)}`,
@@ -91,8 +91,8 @@ export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } =
   const roots = (tree.roots || []).map((r, i) => {
     const dir = i % 2 ? 1 : -1, k = Math.floor(i / 2);
     const from = { x: cx + dir * bw * (0.25 + k * 0.18), y: ground - 2 * s };
-    const ang = Math.PI / 2 - dir * (0.95 - k * 0.38) + (rnd() - 0.5) * 0.15;
-    const c = limb(from, ang, H * (0.12 + (k ? 0.05 : 0.02)) * (0.9 + rnd() * 0.2), dir * (0.28 + k * 0.1));
+    const ang = Math.PI / 2 - dir * (1.05 - k * 0.35) + (rnd() - 0.5) * 0.12;
+    const c = limb(from, ang, W * (0.15 + k * 0.05) * (0.9 + rnd() * 0.2), dir * (0.18 + k * 0.06));
     return { key: r.key, health: r.health, d: cd(c), fill: taper(c, (9 - k * 2.5) * s, 1.4 * s) };
   });
 
@@ -112,7 +112,7 @@ export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } =
     const dir = color === 'w' ? -1 : 1;
     const list = [...tree.branches[color]].sort((a, b) => (a.locked - b.locked) || ((a.opensAt || 0) - (b.opensAt || 0)));
     // Main bough: out of the fork, sideways, then up into the crown.
-    const S = { x: fx + dir * tw * 0.1, y: forkY + 6 * s }, E = { x: ccx + dir * rx * 0.52, y: cy - ry * 0.2 };
+    const S = { x: fx + dir * tw * 0.1, y: forkY + 6 * s }, E = { x: ccx + dir * rx * 0.6, y: cy + ry * 0.05 };
     const bc = [S, { x: fx + dir * tw * 0.9, y: forkY - ry * 0.4 }, { x: E.x - dir * rx * 0.06, y: E.y + ry * 0.45 }, E];
     boughs.push({ color, d: cd(bc), fill: taper(bc, tw * 0.6, 3.4 * s) });
 
@@ -170,10 +170,6 @@ export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } =
     }
   }
 
-  // A leader up the middle fills the top of the crown.
-  const lc = arc({ x: fx, y: forkY + 4 * s }, { x: ccx + (rnd() - 0.5) * 10 * s, y: cy - ry * (0.05 + age * 0.35) }, 0.04);
-  limbs.push({ d: cd(lc), fill: taper(lc, tw * 0.42, 2.2 * s) });
-
   // Weeds sit on the ground, clear of the trunk, spread outward.
   const weedSlots = [-1, 1, -1, 1].map((d, i) => cx + d * (bw * 1.3 + 26 * s + Math.floor(i / 2) * 54 * s));
   const weeds = (tree.weeds || []).slice(0, 4).map((w, i) => ({ tag: w.tag, x: f1(Math.min(W - 14 * s, Math.max(14 * s, weedSlots[i]))), y: f1(ground) }));
@@ -189,5 +185,89 @@ export function treeLayout(tree, { width = 360, height = 480, seed = 'grove' } =
     return { gameId: f.gameId, ply: f.ply, x: f1(p.x), y: f1(p.y + drop), stem: `M${f1(p.x)} ${f1(p.y)} q${f1(2 * s)} ${f1(drop * 0.5)} 0 ${f1(drop - 5 * s)}` };
   });
 
-  return { width: W, height: H, ground: f1(ground), scale: s, trunk, roots, boughs, limbs, canopy, branches, leaves, weeds, fruit };
+
+  // ---- Decoration (no data): fine branches, roots, strands and specks that thicken with age. ----
+  // Everything below only makes the tree look alive; taps use the data shapes above.
+  const twigs = [], rootlets = [], strands = [], sparks = [], motes = [];
+  const seg = (P, ang, len) => {
+    const bend = (rnd() - 0.5) * 0.5;
+    const E = { x: P.x + Math.cos(ang) * len, y: P.y + Math.sin(ang) * len };
+    const M = { x: (P.x + E.x) / 2 + Math.cos(ang + Math.PI / 2) * len * bend * 0.3, y: (P.y + E.y) / 2 + Math.sin(ang + Math.PI / 2) * len * bend * 0.3 };
+    return { E, d: `M${f1(P.x)} ${f1(P.y)} Q${f1(M.x)} ${f1(M.y)} ${f1(E.x)} ${f1(E.y)}` };
+  };
+  // Recursive split: up = true keeps growth heading skyward (branches), false heads down (roots).
+  const grow = (out, P, ang, len, w, depth, up, tipLeaves) => {
+    if (depth <= 0 || len < 3 * s || w < 0.35 * s) { if (tipLeaves && rnd() < 0.85) tipLeaves.push({ x: f1(P.x), y: f1(P.y), angle: Math.round(ang * 180 / Math.PI + (rnd() - 0.5) * 70) }); return; }
+    const { E, d } = seg(P, ang, len); out.push({ d, w: f1(w) });
+    const kids = rnd() < 0.8 ? 2 : 3;
+    for (let k = 0; k < kids; k++) {
+      let a = ang + (k - (kids - 1) / 2) * (0.6 + rnd() * 0.3) + (rnd() - 0.5) * 0.25;
+      if (up) a = a * 0.85 + (-Math.PI / 2) * 0.15; else a = a * 0.9 + (Math.PI / 2) * 0.1;
+      grow(out, E, a, len * (0.68 + rnd() * 0.12), w * 0.62, depth - 1, up, tipLeaves);
+    }
+  };
+  const tipLeaves = [];
+  const density = 0.35 + age * 0.65; // seedling sparse, mature dense
+  const depthUp = 2 + Math.round(age * 1.5);
+  // Side branches off every opening limb and the leader: wide, open forks rather than brooms.
+  const curveOf = (d) => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number); return n.length >= 8 ? [{ x: n[0], y: n[1] }, { x: n[2], y: n[3] }, { x: n[4], y: n[5] }, { x: n[6], y: n[7] }] : null; };
+  const sideShoots = (c, count, scaleLen, w) => {
+    for (let i = 0; i < count; i++) {
+      const t = 0.3 + ((i + 0.5) / count) * 0.7, P = bez(...c, t), tn = bezTan(...c, t);
+      const a = Math.atan2(tn.y, tn.x) + (i % 2 ? 1 : -1) * (0.55 + rnd() * 0.35);
+      grow(twigs, P, a, scaleLen * (0.8 + rnd() * 0.4), w, depthUp, true, tipLeaves);
+    }
+    // the limb itself forks at its tip
+    const E = c[3], tn = bezTan(...c, 1), a0 = Math.atan2(tn.y, tn.x);
+    grow(twigs, E, a0 - 0.35, scaleLen * 0.9, w, depthUp, true, tipLeaves);
+    grow(twigs, E, a0 + 0.35, scaleLen * 0.9, w, depthUp, true, tipLeaves);
+  };
+  for (const b of branches.filter((x) => !x.locked)) { const c = curveOf(b.d); if (c) sideShoots(c, Math.round(2 + density * 2), 15 * s * (0.7 + density * 0.5), 1.5 * s); }
+  // A wandering centre limb so the middle of the crown isn't empty.
+  { const lead = limb({ x: fx, y: forkY + 4 * s }, -Math.PI / 2 + (rnd() - 0.5) * 0.25, (forkY - cy + ry * 0.55), (rnd() < 0.5 ? -1 : 1) * (0.18 + rnd() * 0.1));
+    limbs.push({ d: cd(lead), fill: taper(lead, tw * 0.5, 1.2 * s), deco: true });
+    sideShoots(lead, Math.round(2 + density * 3), 14 * s * (0.7 + density * 0.5), 1.4 * s); }
+  // Filler limbs reach the crown edge between the opening limbs, so the crown reads as a dome.
+  const fills = Math.round(3 + density * 6);
+  for (let i = 0; i < fills; i++) {
+    const deg = 15 + (i + 0.5) / fills * 150 + (rnd() - 0.5) * 10;
+    const dirF = deg > 90 ? -1 : 1;
+    const bo = boughs.find((x) => x.color === (dirF < 0 ? 'w' : 'b')); const bc2 = bo && curveOf(bo.d); if (!bc2) continue;
+    const base = bez(...bc2, 0.12 + rnd() * 0.55), end = onCrown(deg, 0.75 + rnd() * 0.2);
+    const c = arc(base, end, 0.22 + rnd() * 0.1);
+    limbs.push({ d: cd(c), fill: taper(c, 2.2 * s, 0.7 * s), deco: true });
+    sideShoots(c, Math.round(1 + density * 2), 12 * s * (0.7 + density * 0.5), 1.1 * s);
+  }
+  // Decorative leaves at twig tips (capped so phones stay fast).
+  const decoLeaves = tipLeaves.slice(0, Math.round(40 + density * 140));
+  // Fibrous roots spreading under the ground.
+  const nRoots = Math.round(4 + density * 4);
+  for (let i = 0; i < nRoots; i++) {
+    const side = i % 2 ? 1 : -1, P = { x: cx + side * bw * (0.1 + rnd() * 0.45), y: ground };
+    const a = Math.PI / 2 - side * (0.9 + rnd() * 0.55);
+    grow(rootlets, P, a, (16 + rnd() * 12) * s * (0.7 + density * 0.5), 2.2 * s, 3 + Math.round(age * 1.5), false, null);
+  }
+  // The trunk is a few strands twisting round each other.
+  const nStr = 3 + Math.round(age * 2);
+  for (let i = 0; i < nStr; i++) {
+    const ph = (i / nStr) * Math.PI * 2, pts = [];
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12, y = ground - trunkH * t, half = (bw * (1 - t) + tw * t) * 0.42;
+      pts.push({ x: cx + lean * t + Math.sin(ph + t * 2.2) * half * 0.8, y });
+    }
+    let d = `M${f1(pts[0].x)} ${f1(pts[0].y)}`;
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; d += ` Q${f1(a.x)} ${f1(a.y)} ${f1((a.x + b.x) / 2)} ${f1((a.y + b.y) / 2)}`; }
+    strands.push({ d, w: f1((1 + rnd() * 0.8) * s) });
+  }
+  // Glowing sparks along the wood, specks floating in the air.
+  for (let i = 0; i < Math.round(6 + density * 18); i++) {
+    const tw3 = twigs[Math.floor(rnd() * twigs.length)]; if (!tw3) break;
+    const n2 = tw3.d.match(/-?\d+(\.\d+)?/g).map(Number);
+    sparks.push({ x: n2[4], y: n2[5], r: f1((0.8 + rnd() * 1.4) * s) });
+  }
+  for (let i = 0; i < 28; i++) motes.push({ x: f1(rnd() * W), y: f1(rnd() * ground * 0.95), r: f1((0.4 + rnd() * 1.1) * s), o: f1(0.15 + rnd() * 0.35) });
+
+  // Young trees are drawn smaller and grow toward full size (apply as a scale around cx, ground).
+  const growScale = f1(0.6 + age * 0.4) ;
+  return { width: W, height: H, ground: f1(ground), cx: f1(cx), growScale, scale: s, trunk, roots, boughs, limbs, canopy, branches, leaves, weeds, fruit, twigs, decoLeaves, rootlets, strands, sparks, motes };
 }
