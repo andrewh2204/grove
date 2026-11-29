@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Sprout, Leaf, Swords, UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useGroveDevice } from "./device-provider";
 import { Onboarding } from "./onboarding";
@@ -15,7 +15,18 @@ const tabs = [
 ] as const;
 
 // One shared shell keeps navigation stable across the four pages.
+/** Offline support only on the real site: never inside Lovable's editor preview, where it would serve old builds. */
+function useOfflineSupport() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    const preview = window.self !== window.top || /lovableproject\.com$|^id-preview--|^preview--/.test(location.hostname);
+    if (preview) { void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister())); return; }
+    void navigator.serviceWorker.register("/sw.js").catch(() => { /* offline support is optional */ });
+  }, []);
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  useOfflineSupport();
   const { player, status, error, refresh } = useGroveDevice();
   const onboarding = status === "ready" && (!player?.chesscom_username || !player.last_import_at);
   const showNavigation = status === "ready" && !onboarding;
