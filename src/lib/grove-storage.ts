@@ -322,3 +322,21 @@ export async function mergeCloudSnapshot(playerId: string, cloud: CloudSnapshot,
   await done;
   notifyChange();
 }
+
+/** Wipes everything Grove keeps in this browser: the device database and its small settings. */
+export async function deleteAllDeviceData(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (connection) { try { (await connection).close(); } catch { /* already closed */ } connection = undefined; }
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DATABASE);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(new Error("Couldn't clear this device. Close other Grove tabs, then try again."));
+    request.onblocked = () => reject(new Error("Close other Grove tabs, then try again."));
+  });
+  try {
+    for (const store of [localStorage, sessionStorage]) {
+      for (const key of Object.keys(store)) if (key.startsWith("grove")) store.removeItem(key);
+    }
+  } catch { /* storage may be blocked; the database is already gone */ }
+  notifyChange();
+}
