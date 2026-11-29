@@ -38,7 +38,9 @@ function SpotArt({ s, at, u, tierW, selected }: { s: Spot; at: [number, number];
   </g>;
   // Leaves: an outline in the tree's own light. Grown ones fill in, dry ones turn amber.
   // Sit on a painted leaf: same angle, a little larger than the leaf so the outline traces it.
-  const L = s.shape ? Math.min(u * 2.6, Math.max(u * 1.1, s.shape[1] * tierW * 1.5)) : u * 1.7;
+  // New art (tiers 1-5): the slot stores the painted leaf's real length, so the outline traces it.
+  // The old wide tier 6 stored a rough size, so it keeps the old clamped sizing.
+  const L = !s.shape ? u * 1.7 : tierW < 2000 ? s.shape[1] * tierW : Math.min(u * 2.6, Math.max(u * 1.1, s.shape[1] * tierW * 1.5));
   const rot = s.shape ? s.shape[0] : (hash(s.key) - 0.5) * 110;
   const stroke = s.kind === "dry" ? "#C9A86A" : "#BFFFEF";
   const fill = s.kind === "leaf" ? "#7FF2D2" : s.kind === "dry" ? "#C9A86A" : "none";
@@ -78,7 +80,7 @@ function Alive({ tier, u }: { tier: Tier; u: number }) {
   }));
   return <g>
     <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#gv-aura)" className="gv-aura" style={{ mixBlendMode: "screen" }} />
-    <ellipse cx={0.5 * W} cy={tier.ground * H} rx={rx * 0.9} ry={u * 1.6} fill="url(#gv-aura)" className="gv-aura" style={{ mixBlendMode: "screen", animationDelay: "-3.5s" }} />
+    <ellipse cx={0.5 * W} cy={tier.ground * H} rx={rx * 0.9} ry={u * 5} fill="url(#gv-aura)" className="gv-aura" style={{ mixBlendMode: "screen", animationDelay: "-3.5s" }} />
     {stars.map((t, i) => <circle key={`s${i}`} cx={t.x} cy={t.y} r={t.size} fill="#E8FFF8" className="gv-twinkle" style={t.style as React.CSSProperties} />)}
     {flies.map((f, i) => <circle key={`f${i}`} cx={f.x} cy={f.y} r={f.size} fill="url(#gv-fly)" className="gv-fly" style={f.style as React.CSSProperties} />)}
   </g>;
