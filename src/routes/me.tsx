@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Cloud, CloudOff, Coffee, Download, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, Cloud, CloudOff, Coffee, Download, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { growthSince, countLeaves } from "@/lib/grove";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useGroveCloud } from "@/components/grove/cloud-provider";
 import { useGroveDevice } from "@/components/grove/device-provider";
+import { StatsView } from "@/components/grove/stats-view";
 import { grovePageHead } from "@/lib/grove-page-head";
 import { deleteAllDeviceData, loadWeedsPulled, subscribeDeviceChanges } from "@/lib/grove-storage";
 
 export const Route = createFileRoute("/me")({
   head: () => grovePageHead("Me", "Your personal chess progress and growth in Grove."),
-  validateSearch: (search: Record<string, unknown>): { view?: "privacy" } => (search["view"] === "privacy" ? { view: "privacy" } : {}),
+  validateSearch: (search: Record<string, unknown>): { view?: "privacy" | "stats" } => (search["view"] === "privacy" || search["view"] === "stats" ? { view: search["view"] } : {}),
   component: MePage,
 });
 
 function MePage() {
   const { view } = Route.useSearch();
-  return view === "privacy" ? <Privacy /> : <Me />;
+  return view === "privacy" ? <Privacy /> : view === "stats" ? <StatsView /> : <Me />;
 }
 
 const SOURCE_URL = "https://github.com/andrewh2204/grove";
@@ -66,6 +67,11 @@ function Me() {
         <Stat label="Leaves grown" value={leaves?.leaves ?? 0} sub={`${leaves?.buds ?? 0} buds to learn`} />
         <Stat label="Diseases treated" value={pulled} sub={`${games.toLocaleString()} games read`} />
       </div>}
+      {games > 0 && <Link to="/me" search={{ view: "stats" }} className="mt-3 flex min-h-14 items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
+        <BarChart3 className="size-5 shrink-0 text-moss" aria-hidden="true" />
+        <span className="min-w-0 flex-1"><span className="block font-medium">Your stats</span><span className="block truncate text-xs text-muted-foreground">Highest rating, brilliant moves, blunders, openings and more</span></span>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>}
       {growth && <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
         Since you planted{planted ? ` on ${planted}` : ""}: {growth.leavesGrown > 0 ? `${growth.leavesGrown} new leaves` : "no new leaves yet"}{growth.ratingGained ? `, ${growth.ratingGained > 0 ? "+" : ""}${growth.ratingGained} rating` : ""}.
       </p>}
