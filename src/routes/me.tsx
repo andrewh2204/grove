@@ -1,20 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Cloud, CloudOff, Download, LogOut, Mail, Smartphone } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft, Cloud, CloudOff, Coffee, Download, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { growthSince, countLeaves } from "@/lib/grove";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 import { useGroveCloud } from "@/components/grove/cloud-provider";
 import { useGroveDevice } from "@/components/grove/device-provider";
 import { grovePageHead } from "@/lib/grove-page-head";
-import { loadWeedsPulled, subscribeDeviceChanges } from "@/lib/grove-storage";
+import { deleteAllDeviceData, loadWeedsPulled, subscribeDeviceChanges } from "@/lib/grove-storage";
 
 export const Route = createFileRoute("/me")({
   head: () => grovePageHead("Me", "Your personal chess progress and growth in Grove."),
-  component: Me,
+  validateSearch: (search: Record<string, unknown>): { view?: "privacy" } => (search["view"] === "privacy" ? { view: "privacy" } : {}),
+  component: MePage,
 });
+
+function MePage() {
+  const { view } = Route.useSearch();
+  return view === "privacy" ? <Privacy /> : <Me />;
+}
 
 const SOURCE_URL = "https://github.com/andrewh2204/grove";
 const FEEDBACK = "mailto:anderh2204@gmail.com?subject=Grove%20feedback";
+// Andrew's Ko-fi page. The tip button stays hidden while this is empty.
+const TIP_URL = "https://ko-fi.com/nonlthlbcn";
 
 /** Android/desktop Chrome offer an install prompt; iPhone needs Share → Add to Home Screen. */
 function useInstall() {
@@ -102,7 +112,16 @@ function Me() {
       <div className="mt-8 space-y-1">
         <h2 className="text-base font-medium">Help Grove grow</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">Grove is free with no ads or paywalls. Ideas, bugs, or a line that felt wrong? Tell me.</p>
-        <a href={FEEDBACK} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-primary"><Mail className="size-4" aria-hidden="true" />Send feedback</a>
+        <div className="mt-2 flex flex-wrap gap-x-6">
+          {TIP_URL && <a href={TIP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><Coffee className="size-4" aria-hidden="true" />Leave a tip</a>}
+          <a href={FEEDBACK} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><Mail className="size-4" aria-hidden="true" />Send feedback</a>
+        </div>
+      </div>
+
+      <div className="mt-8 space-y-1">
+        <h2 className="text-base font-medium">Your data</h2>
+        <Link to="/me" search={{ view: "privacy" }} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><ShieldCheck className="size-4" aria-hidden="true" />Privacy: what Grove keeps</Link>
+        <DeleteData signedIn={!!user} userId={user?.id ?? null} />
       </div>
 
       <div className="mt-8 space-y-2 text-xs leading-relaxed text-muted-foreground">
@@ -121,4 +140,61 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
     <p className="mt-1 text-2xl font-medium">{value}</p>
     <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
   </div>;
+}
+
+function DeleteData({ signedIn, userId }: { signedIn: boolean; userId: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function wipe() {
+    setBusy(true); setError(null);
+    try {
+      if (signedIn && userId) {
+        for (const table of ["weeds_pulled", "leaves", "games", "players"] as const) {
+          const { error } = await supabase.from(table).delete().eq("player_id", userId);
+          if (error) throw new Error("Couldn't delete your cloud save. Check your connection, then try again.");
+        }
+        await supabase.auth.signOut();
+      }
+      await deleteAllDeviceData();
+      window.location.replace("/");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setBusy(false);
+    }
+  }
+  return <Dialog>
+    <DialogTrigger asChild>
+      <Button variant="ghost" className="min-h-11 px-0 text-muted-foreground"><Trash2 aria-hidden="true" />Delete my data</Button>
+    </DialogTrigger>
+    <DialogContent className="w-[calc(100%-32px)] rounded-lg [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:flex [&>button]:items-center [&>button]:justify-center">
+      <DialogTitle>Delete everything?</DialogTitle>
+      <DialogDescription className="leading-relaxed">
+        This removes your tree, games, leaves and history from this device{signedIn ? " and from your cloud save" : ""}. It can't be undone. Your Chess.com account isn't touched.
+      </DialogDescription>
+      {error && <p role="alert" className="text-sm text-rust">{error}</p>}
+      <Button variant="destructive" className="min-h-11 w-full" disabled={busy} onClick={() => void wipe()}>{busy ? "Deleting..." : "Delete everything"}</Button>
+    </DialogContent>
+  </Dialog>;
+}
+
+function Privacy() {
+  const navigate = useNavigate();
+  return <section className="pb-10 pt-5">
+    <Button variant="ghost" className="min-h-11 px-0 text-muted-foreground" onClick={() => void navigate({ to: "/me" })}><ChevronLeft aria-hidden="true" />Back</Button>
+    <h1 className="mt-2 text-[32px] font-medium leading-tight">Privacy</h1>
+    <p className="mt-2 text-sm text-muted-foreground">Short version: your games stay on your device unless you choose to save them. No ads, no selling data.</p>
+    <div className="mt-6 space-y-6 text-sm leading-relaxed">
+      <Block title="What stays on your device">Your imported games, the engine's analysis of them, your tree, leaves, diseases treated and training history are kept in this browser. Stockfish runs on your device, so your games aren't sent anywhere to be analysed.</Block>
+      <Block title="Importing from Chess.com">To fetch your games, Grove asks Chess.com's public data service for the username you type. That request passes through Grove's server so it works in every browser. Grove doesn't keep it there.</Block>
+      <Block title="Cloud save (only if you choose it)">If you tap Save my tree, you sign in with your email or Google. Your tree, games and progress are then stored in Grove's database so you can use them on other devices. Only you can read them.</Block>
+      <Block title="Counts and crash reports">Grove counts two anonymous events, a new player starting and an import finishing, with no name or username attached. The hosting service keeps basic visit counts and may receive crash reports with the page and error message, never your games.</Block>
+      <Block title="What Grove never does">No ads, no tracking cookies, no selling or sharing your data. Tips are optional and handled by Ko-fi, not Grove.</Block>
+      <Block title="Deleting it">On the Me tab, Delete my data wipes this device and your cloud save. To remove your sign-in itself, email anderh2204@gmail.com.</Block>
+    </div>
+    <p className="mt-8 text-xs text-muted-foreground">Last updated November 2026.</p>
+  </section>;
+}
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div><h2 className="text-base font-medium">{title}</h2><p className="mt-1 text-muted-foreground">{children}</p></div>;
 }
