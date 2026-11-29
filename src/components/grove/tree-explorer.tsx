@@ -1,3 +1,4 @@
+import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type WheelEvent as RWheelEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -42,7 +43,8 @@ function SpotArt({ s, at, u, tierW, selected }: { s: Spot; at: [number, number];
   const stroke = s.kind === "dry" ? "#C9A86A" : "#BFFFEF";
   const fill = s.kind === "leaf" ? "#7FF2D2" : s.kind === "dry" ? "#C9A86A" : "none";
   return <g transform={`translate(${x} ${y}) rotate(${rot})`}>
-    <path d={LEAF(L)} fill={fill} fillOpacity={0.28} stroke={stroke} strokeOpacity={selected ? 1 : s.kind === "bud" ? 0.55 : 0.8} strokeWidth={u * (selected ? 0.13 : 0.09)} filter="url(#spot-glow)" />
+    <path d={LEAF(L)} fill={fill} fillOpacity={0.28} stroke={stroke} strokeOpacity={selected ? 1 : s.kind === "bud" ? 0.55 : 0.8} strokeWidth={u * (selected ? 0.13 : 0.09)} filter="url(#spot-glow)"
+      className={s.kind === "bud" && !selected ? "gv-shimmer" : undefined} style={{ ["--w" as string]: `${-hash(s.key) * 5}s` }} />
     <path d={`M0 ${L * 0.45} L0 ${-L * 0.4}`} stroke={stroke} strokeOpacity={0.4} strokeWidth={u * 0.05} />
     {s.kind === "known" && <circle r={u * 0.12} fill="#BFFFEF" />}
     {selected && <circle r={u * 1.35} fill="none" stroke="#E6EEEA" strokeOpacity={0.45} strokeWidth={u * 0.07} className="grove-breathe" />}
@@ -50,6 +52,37 @@ function SpotArt({ s, at, u, tierW, selected }: { s: Spot; at: [number, number];
 }
 
 type View = { x: number; y: number; s: number };
+
+/**
+ * The tree's own life: a slow glow breathing in the canopy, fireflies drifting up through the
+ * branches, and faint stars twinkling. Drawn in picture coordinates so it zooms with the art.
+ * Positions come from a fixed seed, so the scene looks the same on every visit. Still if reduced motion is on.
+ */
+function Alive({ tier, u }: { tier: Tier; u: number }) {
+  const W = tier.w, H = tier.h;
+  const xs = tier.leaf.map((l) => l[0]!), ys = tier.leaf.map((l) => l[1]!);
+  const box = xs.length ? { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } : { x0: 0.35, x1: 0.65, y0: 0.3, y1: 0.55 };
+  const cx = ((box.x0 + box.x1) / 2) * W, cy = ((box.y0 + box.y1) / 2) * H;
+  const rx = Math.max((box.x1 - box.x0) * W * 0.75, u * 6), ry = Math.max((box.y1 - box.y0) * H * 0.85, u * 5);
+  const r = (k: string) => hash(`${tier.n}:${k}`);
+  const flies = Array.from({ length: tier.n >= 4 ? 18 : 12 }, (_, i) => ({
+    x: (box.x0 - 0.06 + r(`fx${i}`) * (box.x1 - box.x0 + 0.12)) * W,
+    y: (box.y0 + r(`fy${i}`) * (tier.ground - box.y0)) * H,
+    size: u * (0.22 + r(`fs${i}`) * 0.25),
+    style: { "--d": `${9 + r(`fd${i}`) * 9}s`, "--w": `${-r(`fw${i}`) * 18}s`, "--dx": `${(r(`fdx${i}`) - 0.5) * u * 5}px`, "--dy": `${-u * (3 + r(`fdy${i}`) * 5)}px`, "--o": `${0.5 + r(`fo${i}`) * 0.5}` },
+  }));
+  const stars = Array.from({ length: 22 }, (_, i) => ({
+    x: r(`sx${i}`) * W, y: r(`sy${i}`) * Math.min(box.y0 + 0.1, tier.ground - 0.1) * H,
+    size: u * (0.05 + r(`ss${i}`) * 0.08),
+    style: { "--d": `${3 + r(`sd${i}`) * 5}s`, "--w": `${-r(`sw${i}`) * 8}s` },
+  }));
+  return <g>
+    <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="url(#gv-aura)" className="gv-aura" style={{ mixBlendMode: "screen" }} />
+    <ellipse cx={0.5 * W} cy={tier.ground * H} rx={rx * 0.9} ry={u * 1.6} fill="url(#gv-aura)" className="gv-aura" style={{ mixBlendMode: "screen", animationDelay: "-3.5s" }} />
+    {stars.map((t, i) => <circle key={`s${i}`} cx={t.x} cy={t.y} r={t.size} fill="#E8FFF8" className="gv-twinkle" style={t.style as React.CSSProperties} />)}
+    {flies.map((f, i) => <circle key={`f${i}`} cx={f.x} cy={f.y} r={f.size} fill="url(#gv-fly)" className="gv-fly" style={f.style as React.CSSProperties} />)}
+  </g>;
+}
 
 /**
  * Full-screen tree: drag to move, pinch or scroll to zoom. The strip at the bottom lists every
@@ -64,7 +97,8 @@ export function TreeExplorer({ tier, spots, header, progress, top, onClose }: { 
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 1 });
   const [animate, setAnimate] = useState(false);
   const [sel, setSel] = useState(0);
-  const fit = size.w ? Math.min(size.w / tier.w, size.h / tier.h) : 1;
+  // "cover": the smallest zoom where the picture still fills the whole area, so no empty space shows.
+  const fit = size.w ? Math.max(size.w / tier.w, size.h / tier.h) : 1;
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ moved: boolean; start?: { x: number; y: number; view: View; dist?: number; mid?: { x: number; y: number } } }>({ moved: false });
   const fromStrip = useRef(false);
@@ -76,19 +110,20 @@ export function TreeExplorer({ tier, spots, header, progress, top, onClose }: { 
   }, []);
 
   const clamp = useCallback((v: View): View => {
-    const s = Math.min(Math.max(v.s, fit * 0.9), fit * 7);
-    // keep at least a third of the picture on screen
-    const minX = size.w * 0.33 - tier.w * s, maxX = size.w * 0.67;
-    const minY = size.h * 0.33 - tier.h * s, maxY = size.h * 0.67;
-    return { s, x: Math.min(maxX, Math.max(minX, v.x)), y: Math.min(maxY, Math.max(minY, v.y)) };
+    const s = Math.min(Math.max(v.s, fit), fit * 6);
+    // edges of the picture never come inside the screen
+    const minX = size.w - tier.w * s, minY = size.h - tier.h * s;
+    return { s, x: Math.min(0, Math.max(minX, v.x)), y: Math.min(0, Math.max(minY, v.y)) };
   }, [fit, size, tier]);
 
-  const home = useCallback((): View => ({ s: fit, x: (size.w - tier.w * fit) / 2, y: (size.h - tier.h * fit) / 2 }), [fit, size, tier]);
+  const home = useCallback((): View => clamp({ s: fit, x: (size.w - tier.w * fit) / 2, y: (size.h - tier.h * fit) / 2 }), [clamp, fit, size, tier]);
   const flyTo = useCallback((spot: Spot | undefined) => {
     setAnimate(true);
     if (!spot?.at) setView(home());
     else {
-      const s = Math.max(fit * 2.4, Math.min(view.s, fit * 4));
+      // wide pictures are already zoomed in a lot just to fill a tall screen, so they don't zoom further
+      const base = tier.w * fit > size.w * 1.8 ? 1 : 1.35;
+      const s = Math.max(fit * base, Math.min(view.s, fit * 3));
       setView(clamp({ s, x: size.w / 2 - spot.at[0] * tier.w * s, y: size.h * 0.45 - spot.at[1] * tier.h * s }));
     }
     window.setTimeout(() => setAnimate(false), 480);
@@ -190,10 +225,13 @@ export function TreeExplorer({ tier, spots, header, progress, top, onClose }: { 
         <img src={tier.src} alt="" width={tier.w} height={tier.h} draggable={false} className="pointer-events-none block select-none" />
         <svg className="pointer-events-none absolute inset-0" width={tier.w} height={tier.h} viewBox={`0 0 ${tier.w} ${tier.h}`} aria-hidden="true">
           <defs>
-            <style>{".grove-breathe{animation:grove-breathe 2.4s ease-in-out infinite}@keyframes grove-breathe{0%,100%{opacity:.35}50%{opacity:1}}@media (prefers-reduced-motion: reduce){.grove-breathe{animation:none}}"}</style>
+            <style>{".grove-breathe{animation:grove-breathe 2.4s ease-in-out infinite}@keyframes grove-breathe{0%,100%{opacity:.35}50%{opacity:1}}.gv-fly{animation:gv-fly var(--d) ease-in-out var(--w) infinite;opacity:0}@keyframes gv-fly{0%{transform:translate(0,0);opacity:0}15%{opacity:var(--o)}50%{transform:translate(var(--dx),calc(var(--dy) * .5))}85%{opacity:var(--o)}100%{transform:translate(calc(var(--dx) * -.4),var(--dy));opacity:0}}.gv-twinkle{animation:gv-twinkle var(--d) ease-in-out var(--w) infinite}@keyframes gv-twinkle{0%,100%{opacity:.15}50%{opacity:.95}}.gv-aura{animation:gv-aura 7s ease-in-out infinite}@keyframes gv-aura{0%,100%{opacity:.25}50%{opacity:.55}}.gv-shimmer{animation:gv-shimmer 5s ease-in-out var(--w) infinite}@keyframes gv-shimmer{0%,100%{stroke-opacity:.45}50%{stroke-opacity:.95}}@media (prefers-reduced-motion: reduce){.grove-breathe,.gv-twinkle,.gv-aura,.gv-shimmer{animation:none}.gv-fly{animation:none;opacity:.5}}"}</style>
             <filter id="spot-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={u * 0.35} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+            <radialGradient id="gv-fly"><stop offset="0" stopColor="#E9FFF8" /><stop offset="0.35" stopColor="#8EF5DA" stopOpacity={0.8} /><stop offset="1" stopColor="#5FE3C0" stopOpacity={0} /></radialGradient>
+            <radialGradient id="gv-aura"><stop offset="0" stopColor="#5FE3C0" stopOpacity={0.5} /><stop offset="1" stopColor="#5FE3C0" stopOpacity={0} /></radialGradient>
             <radialGradient id="blight"><stop offset="0" stopColor="#07090A" stopOpacity={0.95} /><stop offset="0.55" stopColor="#2A1D14" stopOpacity={0.7} /><stop offset="1" stopColor="#2A1D14" stopOpacity={0} /></radialGradient>
           </defs>
+          <Alive tier={tier} u={u} />
           {spots.map((s, i) => s.at && <SpotArt key={s.key} s={s} at={[s.at[0] * tier.w, s.at[1] * tier.h]} u={u} tierW={tier.w} selected={i === sel} />)}
         </svg>
         {/* invisible tap targets, a steady 40px on screen at any zoom */}
