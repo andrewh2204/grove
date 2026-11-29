@@ -1,7 +1,7 @@
 // Grove offline support. Pages: network first, so new versions always win; the saved copy is used only offline.
 // Built files, the engine and tree images: saved after the first load, then served from the device.
 const PAGES = "grove-pages-v1";
-const FILES = "grove-files-v1";
+const FILES = "grove-files-v2"; // bump to drop old saved copies
 const KEEP = [PAGES, FILES];
 const MAX_FILES = 150;
 
@@ -17,9 +17,11 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+// Built files have a unique name per version, so a saved copy is always right.
+function isHashed(url) { return url.pathname.startsWith("/assets/"); }
+// Pictures, the engine and icons keep the same name between versions: fetch fresh when online.
 function isStatic(url) {
-  return url.pathname.startsWith("/assets/") || url.pathname.startsWith("/engine/") ||
-    /\.(webp|png|ico|svg|woff2?|webmanifest)$/.test(url.pathname);
+  return url.pathname.startsWith("/engine/") || /\.(webp|png|ico|svg|woff2?|webmanifest)$/.test(url.pathname);
 }
 
 async function trim(cache) {
@@ -49,6 +51,20 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (isStatic(url)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(FILES);
+      try {
+        const res = await fetch(req);
+        if (res.ok && res.type === "basic") { await cache.put(req, res.clone()); void trim(cache); }
+        return res;
+      } catch {
+        return (await cache.match(req)) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  if (isHashed(url)) {
     event.respondWith((async () => {
       const cache = await caches.open(FILES);
       const hit = await cache.match(req);
