@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronLeft, ChevronRight, Cloud, CloudOff, Coffee, Download, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { BarChart3, Check, ChevronLeft, ChevronRight, Cloud, Share2, CloudOff, Coffee, Download, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { growthSince, countLeaves } from "@/lib/grove";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -119,6 +119,7 @@ function Me() {
         <h2 className="text-base font-medium">Help Grove grow</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">Grove is free with no ads or paywalls. Ideas, bugs, or a line that felt wrong? Tell me.</p>
         <div className="mt-2 flex flex-wrap gap-x-6">
+          <ShareGrove />
           {TIP_URL && <a href={TIP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><Coffee className="size-4" aria-hidden="true" />Leave a tip</a>}
           <a href={FEEDBACK} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><Mail className="size-4" aria-hidden="true" />Send feedback</a>
         </div>
@@ -126,8 +127,10 @@ function Me() {
 
       <div className="mt-8 space-y-1">
         <h2 className="text-base font-medium">Your data</h2>
-        <Link to="/me" search={{ view: "privacy" }} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><ShieldCheck className="size-4" aria-hidden="true" />Privacy: what Grove keeps</Link>
-        <DeleteData signedIn={!!user} userId={user?.id ?? null} />
+        <div className="flex flex-wrap items-center gap-x-6">
+          <Link to="/me" search={{ view: "privacy" }} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"><ShieldCheck className="size-4" aria-hidden="true" />Privacy: what Grove keeps</Link>
+          <DeleteData signedIn={!!user} userId={user?.id ?? null} />
+        </div>
       </div>
 
       <div className="mt-8 space-y-2 text-xs leading-relaxed text-muted-foreground">
@@ -203,4 +206,28 @@ function Privacy() {
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return <div><h2 className="text-base font-medium">{title}</h2><p className="mt-1 text-muted-foreground">{children}</p></div>;
+}
+
+/** Share Grove with a friend: the phone's share sheet where there is one, otherwise copy the link. */
+function ShareGrove() {
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const url = window.location.origin;
+    const data = { title: "Grove", text: "Grove is a free chess trainer that learns from your own games. Try it:", url };
+    try {
+      if (navigator.share) { await navigator.share(data); return; }
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") return; // they closed the share sheet
+    }
+    try { await navigator.clipboard.writeText(url); } catch {
+      // older browsers: select-and-copy fallback
+      const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); } finally { t.remove(); }
+    }
+    setCopied(true); window.setTimeout(() => setCopied(false), 2500);
+  }
+  return <button type="button" onClick={() => void share()} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary">
+    {copied ? <Check className="size-4" aria-hidden="true" /> : <Share2 className="size-4" aria-hidden="true" />}
+    <span aria-live="polite">{copied ? "Link copied" : "Share with a friend"}</span>
+  </button>;
 }
