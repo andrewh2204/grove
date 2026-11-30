@@ -5,10 +5,9 @@ import { TierTree } from "@/components/grove/tier-tree";
 import { AnalysisPill } from "@/components/grove/analysis-pill";
 import { grovePageHead } from "@/lib/grove-page-head";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+// The home route's share card uses Grove's own share image (public/og-image.jpg).
 export const Route = createFileRoute("/")({
-  head: () => grovePageHead("Grow", "Your personal chess growth in Grove, a free chess training app."),
+  head: () => grovePageHead("Grow", "Imports your Chess.com games, finds your mistakes and turns them into drills. Free, no account, open source.", "Grove · A free chess trainer that grows with your games"),
   component: Index,
 });
 
