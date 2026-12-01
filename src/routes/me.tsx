@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useGroveCloud } from "@/components/grove/cloud-provider";
 import { useGroveDevice } from "@/components/grove/device-provider";
 import { StatsView } from "@/components/grove/stats-view";
+import { GamesSyncCard } from "@/components/grove/games-sync-card";
 import { grovePageHead } from "@/lib/grove-page-head";
 import { deleteAllDeviceData, loadWeedsPulled, subscribeDeviceChanges } from "@/lib/grove-storage";
 
@@ -103,6 +104,8 @@ function Me() {
           </>
         )}
       </div>
+
+      <GamesSyncCard />
 
       {!install.installed && <div className="mt-4 rounded-lg border border-border bg-card p-5">
         <div className="flex items-start gap-3">
