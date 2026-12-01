@@ -3,6 +3,11 @@ import { loadGames, loadLeaves, loadPlayer, saveStartSnapshotIfMissing, subscrib
 import { initialAnalysisProgress, type AnalysisProgress } from "@/lib/grove-analysis-queue";
 import { startBackgroundAnalysis, subscribeAnalysis } from "@/lib/grove-background";
 import { deriveTree, type FruitDetail, type TreeSummary, type TodayStep } from "@/lib/grove-tree-summary";
+import { useServerFn } from "@tanstack/react-start";
+import { importGames } from "@/lib/import-games.functions";
+import { dueForSync, importNewGames } from "@/lib/grove-incremental-import";
+
+export interface SyncState { running: "new" | "full" | null; added: number | null; error: string | null; checkedAt: number | null }
 
 interface DeviceState {
   player: PlayerRecord | null;
@@ -17,6 +22,9 @@ interface DeviceState {
   analysis: AnalysisProgress;
   retryAnalysis: () => void;
   refresh: (skipped?: number) => Promise<void>;
+  sync: SyncState;
+  /** Pull games from Chess.com: new ones since the last import, or every month when `full`. */
+  syncGames: (full?: boolean) => Promise<void>;
 }
 const DeviceContext = createContext<DeviceState | null>(null);
 
@@ -58,10 +66,41 @@ export function GroveDeviceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.status === "ready" && playerId && username && importedAt) void startBackgroundAnalysis(playerId, username);
   }, [state.status, playerId, username, importedAt, state.games]);
+  // New games: checked when Grove opens or comes back to the screen, at most every 30 minutes,
+  // and whenever the player asks. Never two pulls at once.
+  const fetchGames = useServerFn(importGames);
+  const [sync, setSync] = useState<SyncState>({ running: null, added: null, error: null, checkedAt: null });
+  const syncing = useRef(false);
+  const syncGames = useCallback(async (full = false) => {
+    if (syncing.current) return;
+    const player = await loadPlayer();
+    if (!player?.chesscom_username || !player.last_import_at) return;
+    syncing.current = true;
+    setSync((s) => ({ ...s, running: full ? "full" : "new", error: null }));
+    try {
+      const added = await importNewGames(player, fetchGames, { full });
+      setSync({ running: null, added, error: null, checkedAt: Date.now() });
+    } catch (error) {
+      setSync((s) => ({ ...s, running: null, error: error instanceof Error ? error.message : "Couldn't reach Chess.com. Try again in a minute." }));
+    } finally { syncing.current = false; }
+  }, [fetchGames]);
+  useEffect(() => {
+    if (state.status !== "ready" || !dueForSync(state.player)) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    void syncGames();
+  }, [state.status, state.player, syncGames]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      void loadPlayer().then((p) => { if (dueForSync(p)) void syncGames(); });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [syncGames]);
   const retryAnalysis = () => {
     if (playerId && username) void startBackgroundAnalysis(playerId, username);
   };
-  return <DeviceContext.Provider value={{ ...state, ...derived, analysis, retryAnalysis, refresh }}>{children}</DeviceContext.Provider>;
+  return <DeviceContext.Provider value={{ ...state, ...derived, analysis, retryAnalysis, refresh, sync, syncGames }}>{children}</DeviceContext.Provider>;
 }
 
 export function useGroveDevice(): DeviceState {
